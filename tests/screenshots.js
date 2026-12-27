@@ -1,4 +1,4 @@
-// The Truffle Wood v0.4.0 — capture the README/doc screenshot
+// The Truffle Wood v0.5.0 — capture the README/doc screenshot
 // set from the local build (menu, woods I-XII, dig sequence,
 // win, dusk loss, size sweep).
 import path from 'node:path';

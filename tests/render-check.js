@@ -1,4 +1,4 @@
-// The Truffle Wood v0.4.0 — headless render + interaction check.
+// The Truffle Wood v0.5.0 — headless render + interaction check.
 // Menu renders over the live wood, a wood starts, keys walk and
 // dig, denials name themselves, pause/settings work, solver
 // path wins through the public hook, dusk loss shows, and no
@@ -21,8 +21,8 @@ try {
     await page.locator('.wood-card:not(:disabled)').count() === 12 &&
     await page.locator('.wood-card:disabled').count() === 0);
   check('live chips in menu', await page.locator('#menu-chips .chip.live').count() === 4);
-  check('hook version 0.4.0',
-    await page.evaluate(() => window.__truffle.version) === '0.4.0');
+  check('hook version 0.5.0',
+    await page.evaluate(() => window.__truffle.version) === '0.5.0');
   await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
 
   // settings round-trip
