@@ -1,5 +1,34 @@
 # The Truffle Wood — devlog
 
+## v0.3.0 — M3, twelve woods (2026-12-28)
+
+The full journal is open. Woods VII–XII join, sawtooth-paced
+(rest beat before each spike) and laid out for the sealed
+depth rules they will teach: **The Rain Hollow** (rest —
+6 truffles in scent pockets, basket 3, par 42, dusk 57),
+**The Boar's Round** (a broad patrol ride across the wood;
+7, basket 3, par 65, dusk 88), **The Long Carry** (far
+litter, long trips home; 8, basket 3, par 72, dusk 97),
+**The Storm Stand** (rest — walls within walls; 7, basket 3,
+par 63, dusk 85), **The Boarwood Deep** (9, basket 4,
+par 73, dusk 99) and **The Last Light** (climax — 10
+truffles, basket 4, par 82, dusk 111). Boar patrols in the
+new woods step tile-to-tile (ping-pong rounds, no teleport)
+and never sit on a truffle. The Rain Hollow's first layout
+let the greedy scent-chaser win at turn 55; its truffles were
+re-pocketed so scent-drop digging fails there too.
+
+All twelve woods are solver-certified; greedy scent-chasing,
+dig-everywhere, random (0/300) and no-input bots lose at dusk
+in every wood (greedy closest in VI at 6/7, VIII/X at 6/7,
+XII at 8/10). Depth rules stay sealed — unsealing is M4
+(rain VII, boar VIII, shallow basket IX, combined X–XII),
+which will re-certify par/dusk with the systems binding. A
+baseline visual scorecard was scored on active-play captures
+this milestone; the known gaps (board small in frame, keeper
+under canopies, repeated litter texture, dark/small boar)
+are the M5 PEAK pass list.
+
 ## v0.2.0 — M2, six woods (2026-12-28)
 
 Woods IV–VI join the journal, sawtooth-paced after the Old
