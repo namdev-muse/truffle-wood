@@ -1,4 +1,4 @@
-// The Truffle Wood v0.1.0 — headless render + interaction check.
+// The Truffle Wood v0.2.0 — headless render + interaction check.
 // Menu renders over the live wood, a wood starts, keys walk and
 // dig, denials name themselves, pause/settings work, solver
 // path wins through the public hook, dusk loss shows, and no
@@ -17,12 +17,12 @@ try {
   check('menu visible', await page.locator('#menu').isVisible());
   check('title treatment', (await page.locator('.title').textContent()).includes('Truffle Wood'));
   check('12 wood cards', await page.locator('.wood-card').count() === 12);
-  check('3 woods open, 9 locked silhouettes',
-    await page.locator('.wood-card:not(:disabled)').count() === 3 &&
-    await page.locator('.wood-card:disabled').count() === 9);
+  check('6 woods open with unlock, 6 locked silhouettes',
+    await page.locator('.wood-card:not(:disabled)').count() === 6 &&
+    await page.locator('.wood-card:disabled').count() === 6);
   check('sealed chips in menu', await page.locator('#menu-chips .chip.sealed').count() === 4);
-  check('hook version 0.1.0',
-    await page.evaluate(() => window.__truffle.version) === '0.1.0');
+  check('hook version 0.2.0',
+    await page.evaluate(() => window.__truffle.version) === '0.2.0');
   await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
 
   // settings round-trip
@@ -113,13 +113,22 @@ try {
     /still out/.test(await page.locator('#end-text').textContent()));
   await game.shot(path.join(SHOTS, 'dusk-loss-1280x720.png'));
 
-  // deep link to wood III
+  // deep links to woods III and VI (M2 spike)
   await game.goto('?level=3');
   await page.waitForTimeout(700);
   st = await page.evaluate(() => window.__truffle.state());
   check('deep link ?level=3 starts wood III', st.level === 3 && st.total === 6,
     JSON.stringify(st));
   await game.shot(path.join(SHOTS, 'wood3-1280x720.png'));
+  await game.goto('?level=6');
+  await page.waitForTimeout(700);
+  st = await page.evaluate(() => window.__truffle.state());
+  check('deep link ?level=6 starts wood VI, 7 truffles',
+    st.level === 6 && st.total === 7 && st.status === 'playing',
+    JSON.stringify(st));
+  check('wood VI journal names The Deep Stand',
+    (await page.locator('#wood-name').textContent()).includes('Deep Stand'));
+  await game.shot(path.join(SHOTS, 'wood6-1280x720.png'));
 
   check('no console errors (desktop)', game.errors.length === 0, game.errors.join(' | '));
 } finally {

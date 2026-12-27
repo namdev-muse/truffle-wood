@@ -1,5 +1,5 @@
-// The Truffle Wood v0.1.0 — capture the README/doc screenshot
-// set from the local build (menu, woods I-III, dig sequence,
+// The Truffle Wood v0.2.0 — capture the README/doc screenshot
+// set from the local build (menu, woods I-VI, dig sequence,
 // win, dusk loss, size sweep).
 import path from 'node:path';
 import { launchGame, GAME_DIR } from './browser-harness.js';
@@ -46,6 +46,13 @@ try {
   await game.shot(path.join(SHOTS, 'wood3-1280x720.png'));
   await press('ArrowRight'); await press('ArrowRight'); await press('ArrowDown'); await press('ArrowRight');
   await game.shot(path.join(SHOTS, 'wood3-mid-1280x720.png'));
+  for (const n of [4, 5, 6]) {
+    await game.goto('?level=' + n);
+    await page.waitForTimeout(800);
+    await game.shot(path.join(SHOTS, `wood${n}-1280x720.png`));
+    await press('ArrowRight'); await press('ArrowRight'); await press('ArrowDown');
+    await game.shot(path.join(SHOTS, `wood${n}-mid-1280x720.png`));
+  }
   // dusk loss
   await page.evaluate(() => {
     window.__truffle.start(1);

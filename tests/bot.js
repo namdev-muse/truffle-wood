@@ -1,4 +1,4 @@
-// The Truffle Wood v0.1.0 — bot gates. Solver certifies par;
+// The Truffle Wood v0.2.0 — bot gates. Solver certifies par;
 // one-strategy bots (greedy scent-chase, dig-everywhere,
 // random, no-input) must fail the deeper woods. Bots read
 // only what a player reads: scent counts and their own memory
@@ -133,8 +133,8 @@ for (const lv of LEVELS) {
   const idle = runBot(lv, () => ({ type: 'wait' }));
   console.log(`  no-input: ${idle.status} at turn ${idle.turn}`);
 
-  // Greedy fails every wood at M1 (II-III required; I too in
-  // practice — dusk there is par+17 for human triangulation).
+  // Greedy fails every wood (dusk is par plus a human
+  // deduction allowance, never enough for blind sweeping).
   check(`wood ${lv.n} greedy-scent FAILS`, g.status !== 'won', `${g.status} turn ${g.turn}`);
   check(`wood ${lv.n} dig-everywhere FAILS`, d.status !== 'won', `${d.status} turn ${d.turn}`);
   check(`wood ${lv.n} no-input FAILS`, idle.status === 'lost');

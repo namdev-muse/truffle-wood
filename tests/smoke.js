@@ -1,4 +1,4 @@
-// The Truffle Wood v0.1.0 — sim smoke tests (pure physics).
+// The Truffle Wood v0.2.0 — sim smoke tests (pure physics).
 import {
   VERSION, LEVELS, createState, applyAction, scent, capacity,
   rankFor, solve, boarPos, rainActive, parseLevel,
@@ -10,16 +10,26 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('VERSION 0.1.0', VERSION === '0.1.0');
-check('3 woods at M1', LEVELS.length === 3);
-check('truffle counts 3/5/6',
-  LEVELS.map((l) => parseLevel(l).truffles.length).join() === '3,5,6');
+check('VERSION 0.2.0', VERSION === '0.2.0');
+check('6 woods at M2', LEVELS.length === 6);
+check('truffle counts 3/5/6/5/7/7',
+  LEVELS.map((l) => parseLevel(l).truffles.length).join() === '3,5,6,5,7,7');
 check('basket smaller than truffles every wood',
   LEVELS.every((l) => l.basket < parseLevel(l).truffles.length));
-check('depth systems sealed at M1',
+check('depth systems sealed at M2',
   LEVELS.every((l) => !l.rules.rain && !l.rules.boar && !l.rules.shallow));
 check('depth data rides in every wood (rain/boar path)',
   LEVELS.every((l) => l.rainEvery > 0 && l.boarPath.length >= 4));
+check('boar tell never sits on a truffle or the cottage (no oracle)',
+  LEVELS.every((l) => {
+    const p = parseLevel(l);
+    return l.boarPath.every(([x, y]) =>
+      !p.truffles.some((tr) => tr.x === x && tr.y === y) &&
+      !(p.home.x === x && p.home.y === y));
+  }));
+check('sawtooth pacing IV rest < III spike < V build < VI spike',
+  LEVELS[3].par < LEVELS[2].par && LEVELS[2].par < LEVELS[4].par &&
+  LEVELS[4].par < LEVELS[5].par);
 check('boar path tiles are walkable',
   LEVELS.every((l) => {
     const p = parseLevel(l);
