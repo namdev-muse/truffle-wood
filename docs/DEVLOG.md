@@ -1,5 +1,40 @@
 # The Truffle Wood — devlog
 
+## v0.5.0 — M5, the PEAK pass (2026-12-28)
+
+Graphics and menu max-out, no sim changes. **Framing:** the
+board now fills the frame height on desktop (it sat at a
+third of screen width at 1920), shifted right of a narrower
+journal card; portrait fit re-derived so XII still fits.
+Interior oaks grew tall trunks and tight canopies, south
+border oaks lean out of the sightline — the keeper is no
+longer lost under foliage. **Heroes:** keeper and hound
+scaled up and authored further (lantern in hand with a warm
+light pool that grows toward dusk, scarf tail, hat band,
+brass buttons; cream chest/socks/tail-tip on the hound, heel
+offset so she reads beside him, not behind). The boar is a
+shade paler with a pale snout disc, eyes, dark bristle ridge
+and flank band — it reads against shadow now. **World:** the
+clearing sits on a raised earth-and-timber plinth in a mossy
+apron (the old red litter apron swallowed the board), two
+layered forest rings, low sun glow sinking as dusk deepens,
+chimney smoke, woodpile and step stones at the cottage.
+**Materials:** four leaf-litter variants with veins and
+acorns so neighbouring tiles never repeat, speckled canopy
+texture, woven basket texture, bark/thatch as before.
+**Feedback:** a directionless scent pulse ring centred on
+the keeper (reach and brightness are the count, never a
+direction — still no oracle), bigger dig bursts, leaf-sprite
+falling leaves (square points read as confetti), dusk
+vignette. **Menu:** the journal cover sits left and the live
+wood — keeper, hound, boar and all — plays beside it;
+stitched inner border, ruled cover flourishes, card hover
+lift. Scorecard on active-play captures: art 3, hero 3,
+obstacles 2, rewards 2, world 3, materials 2, lighting 3,
+VFX 2, UI 3, performance 2 — avg 2.5, none below 2 (M3
+baseline was 1.8). The M6 gate now hinges on the final live
+playthrough.
+
 ## v0.4.0 — M4, the depth rules unsealed (2026-12-28)
 
 The three sealed rules now bind, taught one at a time.
