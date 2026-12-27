@@ -1,5 +1,27 @@
 # The Truffle Wood — devlog
 
+## v0.2.0 — M2, six woods (2026-12-28)
+
+Woods IV–VI join the journal, sawtooth-paced after the Old
+Oak Stand spike: **The Fern Ride** (rest — 5 truffles,
+basket 3, par 37, dusk 52), **The Two Rides** (build — an
+oak wall splits the wood, choose a ride and commit; 7,
+basket 3, par 53, dusk 70) and **The Deep Stand** (spike —
+settle the far scent first and dig your way home; 7,
+basket 3, par 59, dusk 80). All solver-certified; greedy
+scent-chasing, dig-everywhere, random (0/300) and no-input
+bots lose at dusk in every wood, greedy reaching 6/7 in VI.
+
+The sealed depth tells are plainer: the rain cloud bank
+hangs nearer, lower and darker the deeper the wood, with
+rain streaks under it from IV on; the boar roots in a
+churned wallow ringed with bracken; a full-size basket now
+stands beside the shallow spare on the cottage step. Also
+fixed: the sealed boar's wallow tile sat exactly on a hidden
+truffle in Woods I–III — a tell must never be an oracle, and
+a smoke check now guards it. The journal's basket row reads
+"In basket" against "X of N home".
+
 ## v0.1.0 — M1 core, three woods (2026-12-27)
 
 Game #71, the first 3D game of its loop, built locally by the
