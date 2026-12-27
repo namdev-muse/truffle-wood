@@ -4,7 +4,7 @@
 // proxy, so the pinned Three.js module is fetched via curl (which
 // honours the proxy env) and the import-map URL is fulfilled
 // locally. The shipped game still loads Three.js 0.160.0 from
-// jsdelivr.
+// unpkg (jsdelivr bot-walls this VM's egress: 403).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 import { execFile } from 'node:child_process';
 
 export const GAME_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const THREE_URL = 'https://unpkg.com/three@0.160.0/build/three.module.js';
 const THREE_CACHE = path.join(os.tmpdir(), 'truffle-wood-three-0.160.0.module.js');
 const THREE_CACHE_FALLBACKS = [
   path.join(os.tmpdir(), 'ice-cutters-three-0.160.0.module.js'),
