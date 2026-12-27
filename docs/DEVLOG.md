@@ -20,7 +20,11 @@ stands beside the shallow spare on the cottage step. Also
 fixed: the sealed boar's wallow tile sat exactly on a hidden
 truffle in Woods I–III — a tell must never be an oracle, and
 a smoke check now guards it. The journal's basket row reads
-"In basket" against "X of N home".
+"In basket" against "X of N home". The Three.js import map
+moved from jsdelivr to unpkg (same pinned 0.160.0): jsdelivr
+bot-walls this network (403 challenge page), which left the
+live menu card-less with dead buttons in the playtest
+browser; unpkg serves the module cleanly.
 
 ## v0.1.0 — M1 core, three woods (2026-12-27)
 
