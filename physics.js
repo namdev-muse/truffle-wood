@@ -1,4 +1,4 @@
-// The Truffle Wood v0.3.0 — pure deterministic sim.
+// The Truffle Wood v0.4.0 — pure deterministic sim.
 // No DOM, no randomness: walking, scent, digging, basket,
 // dusk, named denials and ranks live here; the browser only
 // animates them.
@@ -19,12 +19,11 @@
 // trunk, a far click, a dig with a full basket, a tile
 // already dug over.
 //
-// Depth systems, bound here behind per-wood rules flags and
-// SEALED through M2 (shown as "?" chips, tells drawn in the wood:
-// a rain-dark cloud bank, the boar at its wallow, a shallow
-// basket on the cottage step). They unseal one at a time —
-// rain VII, the boar VIII, the shallow basket IX, all three
-// combined X-XII (M4):
+// Depth systems, bound here behind per-wood rules flags.
+// Sealed through M3 (shown as "?" chips, tells drawn in the
+// wood); UNSEALED at M4 (v0.4.0) one at a time — rain VII,
+// the boar VIII, the shallow basket IX, all three combined
+// X-XII. Chips go live per wood and name the rule:
 //   rain    — every N turns a rain front washes the scent
 //             out for a few turns: the readout drops to vague
 //             ("faint" / "strong") instead of a count.
@@ -37,7 +36,7 @@
 // the direct line, the shallow basket punishes both. The
 // journal shows scent, basket and dusk — never the truffles.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII',
   'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -155,9 +154,9 @@ export const LEVELS = [
     boarPath: [[9, 2], [9, 3], [9, 4], [9, 5], [9, 6], [9, 7], [8, 7]],
   },
   {
-    n: 7, name: 'The Rain Hollow', place: 'A bowl of pockets, cloud overhead',
+    n: 7, name: 'The Rain Hollow', place: 'Rain fronts over the scent pockets',
     basket: 3, par: 42, dusk: 57,
-    hint: 'The hollow holds its scent in pockets — settle one pocket clean before you cross to the next.',
+    hint: 'Rain fronts wash the scent vague for a few turns — settle a pocket while the count reads true, and dig from memory through the shower.',
     map: [
       '##########',
       '#C...T...#',
@@ -168,14 +167,14 @@ export const LEVELS = [
       '#......T.#',
       '##########',
     ],
-    rules: { rain: false, boar: false, shallow: false },
+    rules: { rain: true, boar: false, shallow: false },
     rainEvery: 8, rainTurns: 3,
     boarPath: [[8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 6], [8, 5], [8, 4], [8, 3], [8, 2]],
   },
   {
-    n: 8, name: "The Boar's Round", place: 'A broad ride, churned earth',
+    n: 8, name: "The Boar's Round", place: 'The boar walks its round',
     basket: 3, par: 65, dusk: 88,
-    hint: 'A broad ride crosses this wood — read the scent from both banks before you commit to the far side.',
+    hint: 'The boar patrols the broad ride — its tile is barred, and stepping beside it scatters the hound. Cross behind it, not before it.',
     map: [
       '###########',
       '#C...#...T#',
@@ -187,14 +186,14 @@ export const LEVELS = [
       '#T........#',
       '###########',
     ],
-    rules: { rain: false, boar: false, shallow: false },
+    rules: { rain: false, boar: true, shallow: false },
     rainEvery: 8, rainTurns: 3,
     boarPath: [[3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [7, 4], [6, 4], [5, 4], [4, 4]],
   },
   {
-    n: 9, name: 'The Long Carry', place: 'Far litter, a long walk home',
-    basket: 3, par: 72, dusk: 97,
-    hint: 'The far litter is a long carry from the store — count your trips home before you dig, not after.',
+    n: 9, name: 'The Long Carry', place: 'A shallow basket, a long carry',
+    basket: 3, par: 90, dusk: 122,
+    hint: 'The shallow basket holds two, not three — home trips come oftener. Dig on the way back, not on the way out.',
     map: [
       '###########',
       '#C........#',
@@ -206,14 +205,14 @@ export const LEVELS = [
       '#...T...T.#',
       '###########',
     ],
-    rules: { rain: false, boar: false, shallow: false },
+    rules: { rain: false, boar: false, shallow: true },
     rainEvery: 7, rainTurns: 3,
     boarPath: [[9, 1], [9, 2], [9, 3], [9, 4], [9, 5], [9, 4], [9, 3], [9, 2]],
   },
   {
-    n: 10, name: 'The Storm Stand', place: 'Oak walls under a darkening sky',
-    basket: 3, par: 63, dusk: 85,
-    hint: 'Walls within walls — clear each stand on one visit; the light will not pay for a second crossing.',
+    n: 10, name: 'The Storm Stand', place: 'Rain and boar over the stands',
+    basket: 3, par: 81, dusk: 110,
+    hint: 'Rain, the boar and the shallow basket together — clear each stand on one visit; the light will not pay for a second crossing.',
     map: [
       '###########',
       '#C..#....T#',
@@ -225,14 +224,14 @@ export const LEVELS = [
       '#...T...T.#',
       '###########',
     ],
-    rules: { rain: false, boar: false, shallow: false },
+    rules: { rain: true, boar: true, shallow: true },
     rainEvery: 7, rainTurns: 3,
     boarPath: [[5, 3], [6, 3], [7, 3], [8, 3], [9, 3], [8, 3], [7, 3], [6, 3]],
   },
   {
-    n: 11, name: 'The Boarwood Deep', place: 'The deepest litter in the wood',
-    basket: 4, par: 73, dusk: 99,
-    hint: 'Deep litter, many pockets — work the far edge first and let every trip home gather on the way.',
+    n: 11, name: 'The Boarwood Deep', place: 'The deepest litter, boar-haunted',
+    basket: 4, par: 83, dusk: 113,
+    hint: 'Deep litter under rain and boar — work the far edge first and let every trip home gather on the way.',
     map: [
       '############',
       '#C....#...T#',
@@ -245,14 +244,14 @@ export const LEVELS = [
       '#...T......#',
       '############',
     ],
-    rules: { rain: false, boar: false, shallow: false },
+    rules: { rain: true, boar: true, shallow: true },
     rainEvery: 7, rainTurns: 3,
     boarPath: [[3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [7, 4], [6, 4], [5, 4], [4, 4]],
   },
   {
-    n: 12, name: 'The Last Light', place: 'Every pocket, one failing light',
-    basket: 4, par: 82, dusk: 111,
-    hint: 'The last light over the whole wood — no pocket twice, no trip home empty-handed, no dig on a guess.',
+    n: 12, name: 'The Last Light', place: 'Every rule, one failing light',
+    basket: 4, par: 96, dusk: 130,
+    hint: 'The last light over the whole wood — rain, boar and shallow basket: no pocket twice, no trip home empty-handed, no dig on a guess.',
     map: [
       '############',
       '#C...#....T#',
@@ -265,7 +264,7 @@ export const LEVELS = [
       '#....T....T#',
       '############',
     ],
-    rules: { rain: false, boar: false, shallow: false },
+    rules: { rain: true, boar: true, shallow: true },
     rainEvery: 6, rainTurns: 3,
     boarPath: [[3, 4], [4, 4], [5, 4], [6, 4], [6, 5], [6, 6], [5, 6], [5, 5], [5, 4], [4, 4]],
   },
@@ -332,7 +331,19 @@ export function boarPos(state) {
 export function rainActive(state) {
   if (!state.level.rules.rain) return false;
   const { rainEvery, rainTurns } = state.level;
-  return state.turn > 0 && (state.turn % rainEvery) < rainTurns;
+  // The wood opens dry (exact scent first, taught at contact);
+  // the front breaks for the last rainTurns of each cycle.
+  return state.turn > 0 && (state.turn % rainEvery) >= rainEvery - rainTurns;
+}
+
+// Turns until the next front breaks (0 while it is falling),
+// for the journal chip forecast. Null when rain does not bind.
+export function rainIn(state) {
+  if (!state.level.rules.rain) return null;
+  if (rainActive(state)) return 0;
+  const { rainEvery, rainTurns } = state.level;
+  const phase = state.turn % rainEvery;
+  return (rainEvery - rainTurns) - phase;
 }
 
 // Scent: undug truffles in the 8 neighbouring tiles. Exact
@@ -476,39 +487,51 @@ export function rankFor(level, turns) {
   return 'B';
 }
 
-// BFS solver over pos / dug-mask / basket (+ system phase
-// when depth rules bind), reusing the real sim per step.
+// BFS solver over pos / dug-mask / basket (+ boar phase when
+// the boar binds), reusing the real sim per step. Rain and
+// boar-scatter only blur the scent readout — they never change
+// which moves are legal — so they add no solver phase; the
+// boar's patrol position does (its tile is barred), so turn
+// modulo the patrol length is part of the state key. Records
+// are compact (parent index + action) so the combined woods
+// XI/XII certify without holding every state object.
 // Omniscient by design: par is the shortest winning walk a
 // keeper who knew the wood could make; dusk adds the
 // deduction allowance on top. Returns { par, path } or null.
 export function solve(level) {
-  const start = createState(level);
-  const phaseOf = (s) => {
-    let p = 0;
-    if (level.rules.rain) p = p * level.rainEvery + (s.turn % level.rainEvery);
-    if (level.rules.boar) {
-      p = p * level.boarPath.length + (s.turn % level.boarPath.length);
-      p = p * 2 + (s.turn <= s.scentLostUntil ? 1 : 0);
-    }
-    return p;
-  };
-  const keyOf = (s) =>
-    [s.x, s.y, s.dugMask, s.basket, phaseOf(s)].join('|');
   // Solver ignores dusk: search on a copy with dusk lifted.
   const lifted = { ...level, dusk: Number.MAX_SAFE_INTEGER };
-  const startL = createState(lifted);
-  const seen = new Map([[keyOf(startL), null]]);
-  const queue = [startL];
+  const parsed = parseLevel(lifted);
+  const phaseLen = level.rules.boar ? level.boarPath.length : 1;
+  const keyOf = (x, y, mask, basket, turn) =>
+    (((mask * 8 + basket) * phaseLen + (turn % phaseLen)) * 32 + y) * 32 + x;
+  // Compact node store: parallel arrays, parent + action index.
   const actions = [
     { type: 'step', dx: 1, dy: 0 }, { type: 'step', dx: -1, dy: 0 },
     { type: 'step', dx: 0, dy: 1 }, { type: 'step', dx: 0, dy: -1 },
     { type: 'dig' },
   ];
-  if (level.rules.rain || level.rules.boar) actions.push({ type: 'wait' });
+  if (level.rules.boar) actions.push({ type: 'wait' });
+  const xs = [parsed.home.x], ys = [parsed.home.y];
+  const masks = [0], baskets = [0], turns = [0];
+  const parents = [-1], via = [-1];
+  const seen = new Set([keyOf(xs[0], ys[0], 0, 0, 0)]);
   let head = 0;
-  while (head < queue.length) {
-    const cur = queue[head++];
-    for (const a of actions) {
+  while (head < xs.length) {
+    const i = head++;
+    // Rebuild the sim state for this node; delivered is
+    // derivable (dug minus carried), dugTiles only ever holds
+    // truffle tiles on a solver line, which the mask covers.
+    const cur = {
+      level: lifted, parsed,
+      x: xs[i], y: ys[i], turn: turns[i],
+      dugMask: masks[i], dugTiles: new Set(),
+      basket: baskets[i],
+      delivered: popcount(masks[i]) - baskets[i],
+      status: 'playing', scentLostUntil: -1, lastEvent: 'step',
+    };
+    for (let ai = 0; ai < actions.length; ai++) {
+      const a = actions[ai];
       // Digging bare earth never shortens a winning walk.
       if (a.type === 'dig') {
         const idx = truffleIndexAt(cur, cur.x, cur.y);
@@ -516,19 +539,19 @@ export function solve(level) {
       }
       const { state: next, denied } = applyAction(cur, a);
       if (denied) continue;
-      const k = keyOf(next);
+      const k = keyOf(next.x, next.y, next.dugMask, next.basket, next.turn);
       if (seen.has(k)) continue;
-      seen.set(k, { prev: keyOf(cur), action: a, state: next });
+      seen.add(k);
+      xs.push(next.x); ys.push(next.y);
+      masks.push(next.dugMask); baskets.push(next.basket);
+      turns.push(next.turn); parents.push(i); via.push(ai);
       if (next.status === 'won') {
         const path = [];
-        let kk = k;
-        while (seen.get(kk)) {
-          path.unshift(seen.get(kk).action);
-          kk = seen.get(kk).prev;
+        for (let j = xs.length - 1; parents[j] >= 0; j = parents[j]) {
+          path.unshift(actions[via[j]]);
         }
         return { par: next.turn, path };
       }
-      queue.push(next);
     }
   }
   return null;

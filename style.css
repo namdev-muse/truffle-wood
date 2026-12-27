@@ -1,4 +1,4 @@
-/* The Truffle Wood v0.3.0 — field-journal UI kit.
+/* The Truffle Wood v0.4.0 — field-journal UI kit.
    Cream canvas pages, stitched leather tabs, russet ink,
    moss-green seals. Custom-authored for this game. */
 :root {
@@ -95,6 +95,7 @@ button:focus-visible, input:focus-visible {
   color: var(--ink-soft); background: rgba(255, 252, 240, 0.5);
 }
 .chip.live { border-style: solid; color: var(--cream); background: var(--moss); }
+.chip.known { border-style: solid; border-color: var(--leather); color: var(--ink-soft); background: rgba(255, 252, 240, 0.75); }
 #readout {
   margin: 9px 0 2px; font-size: 14.5px; font-style: italic;
   color: var(--russet-deep); min-height: 20px; line-height: 1.4;

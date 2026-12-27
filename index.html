@@ -6,7 +6,7 @@
 <title>The Truffle Wood</title>
 <meta name="description" content="A 3D autumn-wood scent puzzle. Walk the oak litter with keeper and hound, read the hound's scent count, dig where it falls away, and carry every truffle home before dusk.">
 <link rel="icon" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.3.0">
+<link rel="stylesheet" href="style.css?v=0.4.0">
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
 </script>
@@ -71,10 +71,10 @@
     <button id="play-btn" class="leather-btn big"><span>Take up the basket</span></button>
     <div id="wood-cards"></div>
     <div id="menu-chips">
-      <span class="chip sealed">? · VII</span>
-      <span class="chip sealed">? · VIII</span>
-      <span class="chip sealed">? · IX</span>
-      <span class="chip sealed">? · X–XII</span>
+      <span class="chip live">Rain front · VII</span>
+      <span class="chip live">The boar · VIII</span>
+      <span class="chip live">Shallow basket · IX</span>
+      <span class="chip live">All three · X–XII</span>
     </div>
     <div class="cover-foot">
       <button id="how-btn" class="ghost-btn">How to walk the wood</button>
@@ -100,10 +100,16 @@
     every truffle home before <strong>dusk</strong>; rank is graded on
     turns against par. Refusals are named and free: an oak trunk, a
     far click, a dig with a full basket.</p>
+    <p>Deeper in, three rules join the walk, one at a time.
+    <strong>Rain fronts</strong> (VII) wash the scent vague —
+    <em>none, faint, strong</em> — for a few turns; the journal
+    chip counts the front in. <strong>The boar</strong> (VIII)
+    patrols its round: its tile is barred, and stepping beside
+    it scatters the hound, scent lost a turn. The
+    <strong>shallow basket</strong> (IX) holds one less, so the
+    carry home comes oftener. From X all three bind together.</p>
     <p><strong>R</strong> walks the wood anew, <strong>P</strong>
-    pauses, <strong>M</strong> mutes, <strong>.</strong> waits a turn.
-    Three deeper rules wait sealed in the journal — their tells are
-    already in the wood, if you know where to look.</p>
+    pauses, <strong>M</strong> mutes, <strong>.</strong> waits a turn.</p>
     <button class="leather-btn close-btn" data-close="how"><span>Back to the journal</span></button>
   </section>
 </div>
@@ -148,6 +154,6 @@
   </section>
 </div>
 
-<script type="module" src="game.js?v=0.3.0"></script>
+<script type="module" src="game.js?v=0.4.0"></script>
 </body>
 </html>

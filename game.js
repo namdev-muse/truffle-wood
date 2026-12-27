@@ -1,4 +1,4 @@
-// The Truffle Wood v0.3.0 — 3D autumn-wood scent puzzle.
+// The Truffle Wood v0.4.0 — 3D autumn-wood scent puzzle.
 // Three.js 0.160.0, vanilla, no build step. The sim lives in
 // physics.js (pure, deterministic); this file renders the
 // golden-dusk oak wood, the keeper and hound, and the
@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import {
   VERSION, LEVELS, ROMAN, createState, applyAction, scent,
-  capacity, rankFor, boarPos,
-} from './physics.js?v=0.3.0';
+  capacity, rankFor, boarPos, rainActive, rainIn,
+} from './physics.js?v=0.4.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -73,6 +73,7 @@ const sfx = {
   truffle: () => { tone(880, 0.14, 'sine', 0.14); setTimeout(() => tone(1318, 0.22, 'sine', 0.13), 90); },
   delivered: () => { tone(587, 0.16, 'triangle', 0.13); setTimeout(() => tone(880, 0.24, 'triangle', 0.13), 110); },
   denied: () => tone(196, 0.16, 'triangle', 0.1, -40),
+  rain: () => { rustle(0.7, 0.12, 1600); },
   scatter: () => { rustle(0.3, 0.18, 300); tone(130, 0.3, 'sawtooth', 0.06, 60); },
   win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.34, 'triangle', 0.14), i * 130)),
   lose: () => [392, 330, 262].forEach((f, i) => setTimeout(() => tone(f, 0.4, 'triangle', 0.12), i * 180)),
@@ -196,7 +197,7 @@ const MAT = {
   truffle: new THREE.MeshStandardMaterial({ color: 0x2e2018, roughness: 0.65, flatShading: true }),
   hound: new THREE.MeshStandardMaterial({ color: 0xc9a06b, roughness: 0.9 }),
   houndDark: new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.9 }),
-  boar: new THREE.MeshStandardMaterial({ color: 0x4a3a30, roughness: 1, flatShading: true }),
+  boar: new THREE.MeshStandardMaterial({ color: 0x5d4836, roughness: 1, flatShading: true }),
   cloud: new THREE.MeshStandardMaterial({ color: 0x5e6470, roughness: 1, flatShading: true }),
 };
 const CANOPIES = [MAT.canopyA, MAT.canopyB, MAT.canopyC, MAT.canopyD];
@@ -597,7 +598,41 @@ function buildWorld() {
   world.add(clouds);
   world.userData.clouds = clouds;
 
-  // boar tell: grazing at its wallow (sealed) / patrolling (bound)
+  // M4 rain front: streaks over the board itself, shown only
+  // while the front is actually falling (scent vague); the
+  // cloud bank above is the standing tell, this is the event.
+  const rainGroup = new THREE.Group();
+  const rainMat = new THREE.MeshBasicMaterial({
+    color: 0xaec6da, transparent: true, opacity: 0.5,
+  });
+  for (let i = 0; i < 130; i++) {
+    const drop = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.55 + rnd() * 0.5, 4),
+      rainMat, (rnd() - 0.5) * w, 0.6 + rnd() * 4.6, (rnd() - 0.5) * h, false);
+    drop.rotation.z = 0.16;
+    rainGroup.add(drop);
+  }
+  rainGroup.visible = false;
+  world.add(rainGroup);
+  world.userData.rain = rainGroup;
+
+  // M4 boar round telegraph: churned discs along the patrol
+  // path so the keeper can read the round before crossing it.
+  if (level.rules.boar) {
+    const seenTiles = new Set();
+    for (const [bx, by] of level.boarPath) {
+      const k = bx + ',' + by;
+      if (seenTiles.has(k)) continue;
+      seenTiles.add(k);
+      const pp = tileToWorld(bx, by);
+      const disc = mesh(new THREE.CircleGeometry(0.3, 16),
+        new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1, transparent: true, opacity: 0.55 }),
+        pp.x, 0.052, pp.z, false);
+      disc.rotation.x = -Math.PI / 2;
+      world.add(disc);
+    }
+  }
+
+  // boar: grazing at its wallow (I-VII) / patrolling its round (VIII+)
   boarMesh = buildBoar();
   const bp = boarPos(state) || { x: home.x, y: home.y };
   const bpw = tileToWorld(bp.x, bp.y);
@@ -682,7 +717,15 @@ function syncActors(snap = 0) {
     if (bp) {
       const p = tileToWorld(bp.x, bp.y);
       boarMesh.position.lerp(new THREE.Vector3(p.x, 0.04, p.z), snap ? 1 : 0.12);
+      const path = level.boarPath;
+      const [nx, ny] = path[(state.turn + 1) % path.length];
+      if (nx !== bp.x || ny !== bp.y) {
+        boarMesh.rotation.y = Math.atan2(nx - bp.x, ny - bp.y);
+      }
     }
+  }
+  if (world?.userData.rain) {
+    world.userData.rain.visible = level.rules.rain && rainActive(state);
   }
 }
 
@@ -748,15 +791,23 @@ function refreshHUD(readout) {
   $('delivered-label').textContent = `${state.delivered} of ${total} home`;
   const chips = $('rule-chips');
   chips.innerHTML = '';
+  // Chip states: live (binds in this wood), known (taught in
+  // an earlier wood, resting here), sealed (? until taught).
+  let rainNote = '';
+  if (level.rules.rain) {
+    rainNote = rainActive(state) ? ' — falling' : ` — in ${rainIn(state)}`;
+  }
   const rules = [
-    ['Rain front', 'VII', level.rules.rain],
-    ['The boar', 'VIII', level.rules.boar],
-    ['Shallow basket', 'IX', level.rules.shallow],
+    ['Rain front', 'VII', 7, level.rules.rain, rainNote],
+    ['The boar', 'VIII', 8, level.rules.boar, ''],
+    ['Shallow basket', 'IX', 9, level.rules.shallow,
+      level.rules.shallow ? ` — holds ${capacity(level)}` : ''],
   ];
-  for (const [name, roman, live] of rules) {
+  for (const [name, roman, taughtAt, live, note] of rules) {
     const c = document.createElement('span');
-    c.className = 'chip' + (live ? ' live' : ' sealed');
-    c.textContent = live ? `${name} · ${roman}` : `? · ${roman}`;
+    const known = level.n >= taughtAt;
+    c.className = 'chip' + (live ? ' live' : known ? ' known' : ' sealed');
+    c.textContent = known ? `${name} · ${roman}${note}` : `? · ${roman}`;
     chips.appendChild(c);
   }
   if (readout) $('readout').textContent = readout;
@@ -855,6 +906,7 @@ let digAnim = 0;
 function doAction(action) {
   if (screen !== 'playing') return { denied: 'not playing' };
   const prevScent = scent(state).count;
+  const prevRain = rainActive(state);
   const { state: next, events, denied } = applyAction(state, action);
   if (denied) {
     sfx.denied();
@@ -903,6 +955,15 @@ function doAction(action) {
     } else if (e.type === 'wait') {
       readout = 'You wait, listening to the wood settle.';
     }
+  }
+  // Rain transitions outrank the plain wait/step readout (but
+  // never a dig, delivery or scatter announcement).
+  const plainReadout = !readout || readout.startsWith('You wait');
+  if (plainReadout && level.rules.rain && rainActive(state) && !prevRain) {
+    readout = 'The rain front breaks over the wood — the scent reads vague.';
+    sfx.rain();
+  } else if (plainReadout && level.rules.rain && !rainActive(state) && prevRain) {
+    readout = 'The rain passes. The hound shakes off and reads true again.';
   }
   if (!readout) {
     const sc = scent(state);
@@ -1095,6 +1156,13 @@ function animate() {
     if (world?.userData.clouds) {
       world.userData.clouds.position.x = Math.sin(elapsed * 0.05) * 1.6;
     }
+    if (world?.userData.rain?.visible) {
+      for (const drop of world.userData.rain.children) {
+        drop.position.y -= dt * 6.5;
+        drop.position.x += dt * 1.05;
+        if (drop.position.y < 0.1) drop.position.y = 4.4 + Math.random() * 1.2;
+      }
+    }
     if (world?.userData.homeRing) {
       const s = 1 + Math.sin(elapsed * 2.4) * 0.12;
       world.userData.homeRing.scale.set(s, s, 1);
@@ -1154,6 +1222,9 @@ window.__truffle = {
     basket: state.basket, delivered: state.delivered,
     status: state.status, scent: scent(state),
     total: state.parsed.truffles.length,
+    rules: level.rules, rain: rainActive(state),
+    boar: level.rules.boar ? boarPos(state) : null,
+    capacity: capacity(level),
   }),
   start: (n) => startWood(n),
   act: (a) => doAction(a),
