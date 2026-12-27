@@ -1,5 +1,43 @@
 # The Truffle Wood — devlog
 
+## v0.4.0 — M4, the depth rules unsealed (2026-12-28)
+
+The three sealed rules now bind, taught one at a time.
+**Rain fronts (VII, The Rain Hollow):** the wood opens dry so
+exact scent is taught first, then a front breaks for the last
+three turns of each cycle — scent drops to *none / faint /
+strong*, rain streaks fall over the board, the journal chip
+counts the front in (`Rain front · VII — in 5`, then
+`— falling`), and the readout names the front breaking and
+passing. **The boar (VIII, The Boar's Round):** it patrols
+its round facing its next tile, churned discs telegraph the
+path, its tile is barred by name, and stepping beside it
+scatters the hound (scent vague a turn). **The shallow basket
+(IX, The Long Carry):** capacity one less, chip naming what
+it holds. From **X (The Storm Stand)** all three bind
+together through XI and XII. Chips now have three states —
+live (binds here), known (taught, resting here), sealed
+(? until taught) — and each teaching wood's hint names its
+rule in one line.
+
+Pars re-certified with the systems binding. Rain and scatter
+only blur the readout, so the solver carries boar phase
+alone (the old rain×scatter phase key OOM'd on XI/XII; the
+compact solver certifies XII in ~4s). The shallow basket is
+the par-mover: IX 72→90, X 63→81, XI 73→83, XII 82→96, dusk
+scaled at the established ~1.35× par (122/110/113/130);
+VII 42/57 and VIII 65/88 stand. Sawtooth holds: VII rest <
+VI < VIII < IX spike, X rest, XII climax.
+
+**Ablation (tests/bot.js):** shallow par deltas above; the
+boar cuts greedy delivery in VIII from 6/7 (boar off) to 3/7
+with 18 scatters; rain blurs 21/57 greedy readings in VII
+and 15/42 on the optimal line, and a keeper who waits for a
+true count before digging pays +6 turns there (48 vs par 42). One-strategy bots still fail everywhere:
+greedy delivers 3/6 VII, 3/7 VIII, 6/8 IX, 2/7 X, 0/9 XI,
+3/10 XII; dig-everywhere, random (0/300) and no-input lose
+at dusk in all twelve.
+
 ## v0.3.0 — M3, twelve woods (2026-12-28)
 
 The full journal is open. Woods VII–XII join, sawtooth-paced
