@@ -36,17 +36,25 @@ One verb: **walk the wood**.
   **.** waits a turn. Settings cover sound, volume, reduce
   shake and reduce flashing.
 
-Six woods are open in v0.2.0 — The Cottage Clearing, Russet
-Hollow, The Old Oak Stand, The Fern Ride (a quieter rest),
-The Two Rides (one oak wall, two ways round) and The Deep
-Stand. The journal's sealed chips (VII, VIII, IX, X–XII) mark
-deeper rules whose tells are already in the wood and plainer
-the deeper you walk: a rain-dark cloud bank hanging nearer
-over the back oaks, a boar at its churned wallow, a shallow
-spare basket beside a full-size one on the cottage step.
+All twelve woods are open in v0.3.0, sawtooth-paced with a
+rest beat before each spike: The Cottage Clearing, Russet
+Hollow, The Old Oak Stand, The Fern Ride (rest), The Two
+Rides, The Deep Stand, The Rain Hollow (rest), The Boar's
+Round, The Long Carry, The Storm Stand (rest), The Boarwood
+Deep and The Last Light (ten truffles, par 82, dusk 111).
+The journal's sealed chips (VII, VIII, IX, X–XII) mark deeper
+rules whose tells are already in the wood and plainer the
+deeper you walk: a rain-dark cloud bank hanging nearer over
+the back oaks, a boar at its churned wallow, a shallow spare
+basket beside a full-size one on the cottage step. The new
+woods are laid out for those rules — scent pockets in the
+Rain Hollow, a broad patrol ride in the Boar's Round, far
+litter and long carries in the Long Carry — but the rules
+themselves stay sealed until they are taught one at a time.
 
 ![Wood I, first scent](docs/screenshots/wood1-1280x720.png)
 ![Wood VI, The Deep Stand](docs/screenshots/wood6-1280x720.png)
+![Wood XII, The Last Light](docs/screenshots/wood12-1280x720.png)
 ![Digging where the scent falls away](docs/screenshots/wood1-mid-1280x720.png)
 
 ## Design notes
@@ -64,7 +72,7 @@ spare basket beside a full-size one on the cottage step.
 - **Depth, sealed.** Rain fronts (scent turns vague), the
   boar (patrol, blocked tile, scattered hound) and the
   shallow basket are bound in the sim and smoke-tested, but
-  sealed in the UI through M2. They unseal one at a time later in
+  sealed in the UI through M3. They unseal one at a time later in
   the sprint (VII / VIII / IX, combined X–XII).
 
 ## Tech

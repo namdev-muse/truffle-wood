@@ -1,4 +1,4 @@
-// The Truffle Wood v0.2.0 — 3D autumn-wood scent puzzle.
+// The Truffle Wood v0.3.0 — 3D autumn-wood scent puzzle.
 // Three.js 0.160.0, vanilla, no build step. The sim lives in
 // physics.js (pure, deterministic); this file renders the
 // golden-dusk oak wood, the keeper and hound, and the
@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {
   VERSION, LEVELS, ROMAN, createState, applyAction, scent,
   capacity, rankFor, boarPos,
-} from './physics.js?v=0.2.0';
+} from './physics.js?v=0.3.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -1114,11 +1114,21 @@ function animate() {
     trauma = Math.max(0, trauma - dt * 1.6);
     const shake = trauma * trauma * 0.35;
     const sway = screen === 'menu' ? Math.sin(elapsed * 0.16) * 1.6 : 0;
+    // Portrait/narrow windows pull back so the whole wood fits
+    // the width (M3 size sweep: XII cropped at 1080x2340), and
+    // the journal-clearing offset only applies on wide screens.
+    const aspect = camera.aspect;
+    const fit = aspect >= 1.25 ? 1
+      : Math.min(1.65, 1 + (1.25 - aspect) * 0.85);
+    scene.fog.near = 26 * fit;
+    scene.fog.far = 62 * fit;
+    const dist = camDist * fit;
+    const tx = aspect < 1 ? 0 : camTarget.x;
     camera.position.set(
-      camTarget.x + sway + (Math.random() - 0.5) * shake,
-      camDist * 0.88 + (Math.random() - 0.5) * shake,
-      camTarget.z + camDist * 0.62);
-    camera.lookAt(camTarget.x, 0, camTarget.z - 0.4);
+      tx + sway + (Math.random() - 0.5) * shake,
+      dist * 0.88 + (Math.random() - 0.5) * shake,
+      camTarget.z + dist * 0.62);
+    camera.lookAt(tx, 0, camTarget.z - 0.4);
   }
   renderer.render(scene, camera);
 }

@@ -1,4 +1,4 @@
-// The Truffle Wood v0.2.0 — pure deterministic sim.
+// The Truffle Wood v0.3.0 — pure deterministic sim.
 // No DOM, no randomness: walking, scent, digging, basket,
 // dusk, named denials and ranks live here; the browser only
 // animates them.
@@ -37,7 +37,7 @@
 // the direct line, the shallow basket punishes both. The
 // journal shows scent, basket and dusk — never the truffles.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII',
   'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -154,6 +154,122 @@ export const LEVELS = [
     rainEvery: 7, rainTurns: 3,
     boarPath: [[9, 2], [9, 3], [9, 4], [9, 5], [9, 6], [9, 7], [8, 7]],
   },
+  {
+    n: 7, name: 'The Rain Hollow', place: 'A bowl of pockets, cloud overhead',
+    basket: 3, par: 42, dusk: 57,
+    hint: 'The hollow holds its scent in pockets — settle one pocket clean before you cross to the next.',
+    map: [
+      '##########',
+      '#C...T...#',
+      '#..##....#',
+      '#.T....T.#',
+      '#...T##..#',
+      '#..T.....#',
+      '#......T.#',
+      '##########',
+    ],
+    rules: { rain: false, boar: false, shallow: false },
+    rainEvery: 8, rainTurns: 3,
+    boarPath: [[8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 6], [8, 5], [8, 4], [8, 3], [8, 2]],
+  },
+  {
+    n: 8, name: "The Boar's Round", place: 'A broad ride, churned earth',
+    basket: 3, par: 65, dusk: 88,
+    hint: 'A broad ride crosses this wood — read the scent from both banks before you commit to the far side.',
+    map: [
+      '###########',
+      '#C...#...T#',
+      '#..T...T..#',
+      '#.##...##.#',
+      '#.........#',
+      '#..T.#.T..#',
+      '#....#...T#',
+      '#T........#',
+      '###########',
+    ],
+    rules: { rain: false, boar: false, shallow: false },
+    rainEvery: 8, rainTurns: 3,
+    boarPath: [[3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [7, 4], [6, 4], [5, 4], [4, 4]],
+  },
+  {
+    n: 9, name: 'The Long Carry', place: 'Far litter, a long walk home',
+    basket: 3, par: 72, dusk: 97,
+    hint: 'The far litter is a long carry from the store — count your trips home before you dig, not after.',
+    map: [
+      '###########',
+      '#C........#',
+      '#.##..T...#',
+      '#....#..T.#',
+      '#..T....#.#',
+      '#.##..T...#',
+      '#T....#..T#',
+      '#...T...T.#',
+      '###########',
+    ],
+    rules: { rain: false, boar: false, shallow: false },
+    rainEvery: 7, rainTurns: 3,
+    boarPath: [[9, 1], [9, 2], [9, 3], [9, 4], [9, 5], [9, 4], [9, 3], [9, 2]],
+  },
+  {
+    n: 10, name: 'The Storm Stand', place: 'Oak walls under a darkening sky',
+    basket: 3, par: 63, dusk: 85,
+    hint: 'Walls within walls — clear each stand on one visit; the light will not pay for a second crossing.',
+    map: [
+      '###########',
+      '#C..#....T#',
+      '#..T..##..#',
+      '#.##......#',
+      '#....T.##.#',
+      '#.##....T.#',
+      '#T...#....#',
+      '#...T...T.#',
+      '###########',
+    ],
+    rules: { rain: false, boar: false, shallow: false },
+    rainEvery: 7, rainTurns: 3,
+    boarPath: [[5, 3], [6, 3], [7, 3], [8, 3], [9, 3], [8, 3], [7, 3], [6, 3]],
+  },
+  {
+    n: 11, name: 'The Boarwood Deep', place: 'The deepest litter in the wood',
+    basket: 4, par: 73, dusk: 99,
+    hint: 'Deep litter, many pockets — work the far edge first and let every trip home gather on the way.',
+    map: [
+      '############',
+      '#C....#...T#',
+      '#..T.......#',
+      '#.##..##.T.#',
+      '#........T.#',
+      '#.T.##...#.#',
+      '#....#..T..#',
+      '#T......#T.#',
+      '#...T......#',
+      '############',
+    ],
+    rules: { rain: false, boar: false, shallow: false },
+    rainEvery: 7, rainTurns: 3,
+    boarPath: [[3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [7, 4], [6, 4], [5, 4], [4, 4]],
+  },
+  {
+    n: 12, name: 'The Last Light', place: 'Every pocket, one failing light',
+    basket: 4, par: 82, dusk: 111,
+    hint: 'The last light over the whole wood — no pocket twice, no trip home empty-handed, no dig on a guess.',
+    map: [
+      '############',
+      '#C...#....T#',
+      '#..T....#..#',
+      '#.##.T.....#',
+      '#......##T.#',
+      '#T..#......#',
+      '#...#..T.#.#',
+      '#.T....#..T#',
+      '#....T....T#',
+      '############',
+    ],
+    rules: { rain: false, boar: false, shallow: false },
+    rainEvery: 6, rainTurns: 3,
+    boarPath: [[3, 4], [4, 4], [5, 4], [6, 4], [6, 5], [6, 6], [5, 6], [5, 5], [5, 4], [4, 4]],
+  },
+
 ];
 
 export function parseLevel(level) {
