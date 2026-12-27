@@ -1,4 +1,4 @@
-// The Truffle Wood v0.3.0 — headless render + interaction check.
+// The Truffle Wood v0.4.0 — headless render + interaction check.
 // Menu renders over the live wood, a wood starts, keys walk and
 // dig, denials name themselves, pause/settings work, solver
 // path wins through the public hook, dusk loss shows, and no
@@ -20,9 +20,9 @@ try {
   check('12 woods open with unlock, none locked',
     await page.locator('.wood-card:not(:disabled)').count() === 12 &&
     await page.locator('.wood-card:disabled').count() === 0);
-  check('sealed chips in menu', await page.locator('#menu-chips .chip.sealed').count() === 4);
-  check('hook version 0.3.0',
-    await page.evaluate(() => window.__truffle.version) === '0.3.0');
+  check('live chips in menu', await page.locator('#menu-chips .chip.live').count() === 4);
+  check('hook version 0.4.0',
+    await page.evaluate(() => window.__truffle.version) === '0.4.0');
   await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
 
   // settings round-trip
@@ -147,6 +147,89 @@ try {
   check('wood XII journal names The Last Light',
     (await page.locator('#wood-name').textContent()).includes('Last Light'));
   await game.shot(path.join(SHOTS, 'wood12-1280x720.png'));
+
+  // ---- M4: depth systems unsealed ----
+  // VII rain: chip live with forecast, front breaks at turn 5,
+  // scent drops to a vague word, readout names the front.
+  await game.goto('?level=7');
+  await page.waitForTimeout(700);
+  check('wood VII rain chip live, boar/shallow sealed',
+    await page.locator('#rule-chips .chip.live').count() === 1 &&
+    await page.locator('#rule-chips .chip.sealed').count() === 2);
+  check('rain chip forecasts the front',
+    /Rain front · VII — in 5/.test(await page.locator('#rule-chips').textContent()));
+  st = await page.evaluate(() => window.__truffle.state());
+  check('wood VII opens dry with exact scent',
+    st.rain === false && st.scent.vague === false, JSON.stringify(st));
+  await page.evaluate(() => {
+    for (let i = 0; i < 5; i++) window.__truffle.act({ type: 'wait' });
+  });
+  await page.waitForTimeout(500);
+  st = await page.evaluate(() => window.__truffle.state());
+  check('rain front falls at turn 5, scent vague',
+    st.turn === 5 && st.rain === true && st.scent.vague === true &&
+    st.scent.count === null, JSON.stringify(st));
+  check('readout names the rain front',
+    /rain front breaks/i.test(await page.evaluate(() => window.__truffle.readout())));
+  check('scent readout shows a vague word',
+    /scent/.test(await page.locator('#scent-count').textContent()));
+  await game.shot(path.join(SHOTS, 'wood7-rain-1280x720.png'));
+  await page.evaluate(() => {
+    for (let i = 0; i < 3; i++) window.__truffle.act({ type: 'wait' });
+  });
+  await page.waitForTimeout(400);
+  st = await page.evaluate(() => window.__truffle.state());
+  check('rain passes, scent exact again',
+    st.turn === 8 && st.rain === false && st.scent.vague === false, JSON.stringify(st));
+
+  // VIII boar: chip live, patrol moves, stepping beside it
+  // scatters the hound (scent vague).
+  await game.goto('?level=8');
+  await page.waitForTimeout(700);
+  check('wood VIII boar chip live, rain known, shallow sealed',
+    await page.locator('#rule-chips .chip.live').count() === 1 &&
+    await page.locator('#rule-chips .chip.known').count() === 1 &&
+    await page.locator('#rule-chips .chip.sealed').count() === 1);
+  st = await page.evaluate(() => window.__truffle.state());
+  check('boar on its round at turn 0', st.boar && st.boar.x === 3 && st.boar.y === 4,
+    JSON.stringify(st.boar));
+  await page.evaluate(() => {
+    const path = [
+      { type: 'step', dx: 1, dy: 0 }, { type: 'step', dx: 1, dy: 0 },
+      { type: 'step', dx: 1, dy: 0 }, { type: 'step', dx: 0, dy: 1 },
+      { type: 'step', dx: 1, dy: 0 }, { type: 'step', dx: 1, dy: 0 },
+      { type: 'step', dx: 0, dy: 1 },
+    ];
+    for (const a of path) window.__truffle.act(a);
+  });
+  await page.waitForTimeout(600);
+  st = await page.evaluate(() => window.__truffle.state());
+  check('stepping beside the boar scatters the hound',
+    st.turn === 7 && st.scent.vague === true, JSON.stringify(st));
+  check('readout names the scatter',
+    /boar bursts/i.test(await page.evaluate(() => window.__truffle.readout())));
+  await game.shot(path.join(SHOTS, 'wood8-boar-1280x720.png'));
+
+  // IX shallow basket: capacity 2, chip live, earlier rules known.
+  await game.goto('?level=9');
+  await page.waitForTimeout(700);
+  st = await page.evaluate(() => window.__truffle.state());
+  check('wood IX shallow basket holds 2', st.capacity === 2, JSON.stringify(st));
+  check('wood IX chips: shallow live, rain/boar known',
+    await page.locator('#rule-chips .chip.live').count() === 1 &&
+    await page.locator('#rule-chips .chip.known').count() === 2);
+  check('shallow chip names its capacity',
+    /Shallow basket · IX — holds 2/.test(await page.locator('#rule-chips').textContent()));
+
+  // XII combined: all three live, basket holds 3.
+  await game.goto('?level=12');
+  await page.waitForTimeout(700);
+  st = await page.evaluate(() => window.__truffle.state());
+  check('wood XII all rules bind, basket holds 3',
+    st.rules.rain && st.rules.boar && st.rules.shallow && st.capacity === 3,
+    JSON.stringify(st));
+  check('wood XII all chips live',
+    await page.locator('#rule-chips .chip.live').count() === 3);
 
   check('no console errors (desktop)', game.errors.length === 0, game.errors.join(' | '));
 } finally {

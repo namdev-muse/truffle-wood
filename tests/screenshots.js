@@ -1,4 +1,4 @@
-// The Truffle Wood v0.3.0 — capture the README/doc screenshot
+// The Truffle Wood v0.4.0 — capture the README/doc screenshot
 // set from the local build (menu, woods I-XII, dig sequence,
 // win, dusk loss, size sweep).
 import path from 'node:path';
@@ -53,6 +53,27 @@ try {
     await press('ArrowRight'); await press('ArrowRight'); await press('ArrowDown');
     await game.shot(path.join(SHOTS, `wood${n}-mid-1280x720.png`));
   }
+  // M4 depth evidence: rain front falling in VII, boar scatter in VIII
+  await game.goto('?level=7');
+  await page.waitForTimeout(800);
+  await page.evaluate(() => {
+    for (let i = 0; i < 5; i++) window.__truffle.act({ type: 'wait' });
+  });
+  await page.waitForTimeout(600);
+  await game.shot(path.join(SHOTS, 'wood7-rain-1280x720.png'));
+  await game.goto('?level=8');
+  await page.waitForTimeout(800);
+  await page.evaluate(() => {
+    const path = [
+      { type: 'step', dx: 1, dy: 0 }, { type: 'step', dx: 1, dy: 0 },
+      { type: 'step', dx: 1, dy: 0 }, { type: 'step', dx: 0, dy: 1 },
+      { type: 'step', dx: 1, dy: 0 }, { type: 'step', dx: 1, dy: 0 },
+      { type: 'step', dx: 0, dy: 1 },
+    ];
+    for (const a of path) window.__truffle.act(a);
+  });
+  await page.waitForTimeout(700);
+  await game.shot(path.join(SHOTS, 'wood8-boar-1280x720.png'));
   // dusk loss
   await page.evaluate(() => {
     window.__truffle.start(1);

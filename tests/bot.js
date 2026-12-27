@@ -1,10 +1,10 @@
-// The Truffle Wood v0.3.0 — bot gates. Solver certifies par;
+// The Truffle Wood v0.4.0 — bot gates. Solver certifies par;
 // one-strategy bots (greedy scent-chase, dig-everywhere,
 // random, no-input) must fail the deeper woods. Bots read
 // only what a player reads: scent counts and their own memory
 // of dug/visited tiles — never truffle positions.
 import {
-  LEVELS, createState, applyAction, scent, capacity, solve, isWall,
+  LEVELS, createState, applyAction, scent, capacity, solve, isWall, boarPos,
 } from '../physics.js';
 
 let passed = 0, failed = 0;
@@ -17,6 +17,7 @@ function pathTo(state, tx, ty) {
   const key = (x, y) => x + ',' + y;
   const prev = new Map([[key(state.x, state.y), null]]);
   const q = [[state.x, state.y]];
+  const bp = state.level.rules.boar ? boarPos(state) : null;
   while (q.length) {
     const [x, y] = q.shift();
     if (x === tx && y === ty) {
@@ -28,6 +29,7 @@ function pathTo(state, tx, ty) {
     for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
       const nx = x + dx, ny = y + dy;
       if (isWall(state, nx, ny) || prev.has(key(nx, ny))) continue;
+      if (bp && bp.x === nx && bp.y === ny && !(nx === tx && ny === ty)) continue;
       prev.set(key(nx, ny), { p: key(x, y), a: { type: 'step', dx, dy } });
       q.push([nx, ny]);
     }
@@ -49,15 +51,22 @@ function nearestTile(state, pred) {
 
 function runBot(level, decide, maxTurns = 800) {
   let s = createState(level);
-  const mem = { visited: new Set(), prevScent: null, denied: 0 };
+  const mem = { visited: new Set(), prevScent: null, denied: 0, scatters: 0, vagueTurns: 0 };
   let guard = 0;
   while (s.status === 'playing' && guard++ < maxTurns) {
     const a = decide(s, mem);
     if (!a) break;
     const r = applyAction(s, a);
-    if (r.denied) { if (++mem.denied > 8) break; continue; }
+    if (r.denied) {
+      if (++mem.denied > 8) break;
+      s = applyAction(s, { type: 'wait' }).state; // let the boar move on
+      continue;
+    }
     s = r.state;
+    if (r.events.some((e) => e.type === 'scatter')) mem.scatters++;
+    if (scent(s).vague) mem.vagueTurns++;
   }
+  s._mem = mem;
   return s;
 }
 
@@ -73,15 +82,17 @@ function goHome(s) {
 function greedy(s, mem) {
   const home = s.parsed.home;
   if (s.basket >= capacity(s.level)) return goHome(s);
-  const sc = scent(s).count;
+  const sc = scent(s);
   const key = s.x + ',' + s.y;
   mem.visited.add(key);
   const unknown = !s.dugTiles.has(key) && !(s.x === home.x && s.y === home.y);
   const prev = mem.prevScent;
-  mem.prevScent = sc;
-  if (unknown && sc === 0 && prev > 0) return { type: 'dig' };
+  mem.prevScent = sc.vague ? null : sc.count;
+  if (unknown && !sc.vague && sc.count === 0 && prev > 0) return { type: 'dig' };
+  const bp = s.level.rules.boar ? boarPos(s) : null;
   for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
     const nx = s.x + dx, ny = s.y + dy;
+    if (bp && bp.x === nx && bp.y === ny) continue;
     if (!isWall(s, nx, ny) && !mem.visited.has(nx + ',' + ny)) {
       return { type: 'step', dx, dy };
     }
@@ -127,7 +138,7 @@ for (const lv of LEVELS) {
   check(`wood ${lv.n} par certified`, sol.par === lv.par);
 
   const g = runBot(lv, greedy);
-  console.log(`  greedy-scent: ${g.status} at turn ${g.turn}, delivered ${g.delivered}/${g.parsed.truffles.length}`);
+  console.log(`  greedy-scent: ${g.status} at turn ${g.turn}, delivered ${g.delivered}/${g.parsed.truffles.length}, scatters ${g._mem.scatters}, vague ${g._mem.vagueTurns}`);
   const d = runBot(lv, digAll);
   console.log(`  dig-everywhere: ${d.status} at turn ${d.turn}, delivered ${d.delivered}/${d.parsed.truffles.length}`);
   const idle = runBot(lv, () => ({ type: 'wait' }));
@@ -154,6 +165,47 @@ for (const lv of LEVELS) {
   }
   console.log(`  random: ${wins}/300 wins`);
   check(`wood ${lv.n} random wins 0/300`, wins === 0, wins);
+}
+
+// ---- M4 ablation: each unsealed system is load-bearing ----
+// Shallow basket: solver par rises when it binds (IX-XII).
+for (const n of [9, 10, 11, 12]) {
+  const lv = LEVELS[n - 1];
+  const off = { ...lv, rules: { ...lv.rules, shallow: false } };
+  const parOff = solve(off).par;
+  console.log(`ablation wood ${n} shallow: par ${parOff} off -> ${lv.par} on (+${lv.par - parOff})`);
+  check(`wood ${n} shallow basket raises par`, lv.par > parOff, `${parOff} -> ${lv.par}`);
+}
+// Boar: the same greedy keeper delivers far less with the boar
+// walking its round (scatter-blurred scent, barred tile).
+{
+  const viii = LEVELS[7];
+  const on = runBot(viii, greedy);
+  const off = runBot({ ...viii, rules: { ...viii.rules, boar: false } }, greedy);
+  console.log(`ablation VIII boar: greedy delivered ${off.delivered}/7 off -> ${on.delivered}/7 on, scatters ${on._mem.scatters}`);
+  check('boar cuts greedy delivery in VIII', on.delivered < off.delivered,
+    `${off.delivered} -> ${on.delivered}`);
+  check('boar scatters the hound repeatedly in VIII', on._mem.scatters >= 5, on._mem.scatters);
+}
+// Rain: exact readings vanish for a large share of VII, and a
+// keeper who waits for a true count before digging pays turns.
+{
+  const vii = LEVELS[6];
+  const g = runBot(vii, greedy);
+  console.log(`ablation VII rain: greedy vague turns ${g._mem.vagueTurns}/${g.turn}`);
+  check('rain blurs a large share of VII readings', g._mem.vagueTurns >= 15, g._mem.vagueTurns);
+  let s = createState(vii), waits = 0, vague = 0;
+  for (const a of solve(vii).path) {
+    if (a.type === 'dig') {
+      let guard = 0;
+      while (scent(s).vague && guard++ < 12) { s = applyAction(s, { type: 'wait' }).state; waits++; }
+    }
+    s = applyAction(s, a).state;
+    if (scent(s).vague) vague++;
+  }
+  console.log(`ablation VII rain tax: cautious digger waits ${waits}, vague readings ${vague}/42, wins turn ${s.turn} vs par ${vii.par}`);
+  check('waiting out rain costs turns in VII', waits >= 1 && s.status === 'won' && s.turn > vii.par,
+    `waits ${waits} turn ${s.turn}`);
 }
 
 console.log(`bot: ${passed} passed, ${failed} failed`);

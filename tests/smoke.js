@@ -1,7 +1,7 @@
-// The Truffle Wood v0.3.0 — sim smoke tests (pure physics).
+// The Truffle Wood v0.4.0 — sim smoke tests (pure physics).
 import {
   VERSION, LEVELS, createState, applyAction, scent, capacity,
-  rankFor, solve, boarPos, rainActive, parseLevel,
+  rankFor, solve, boarPos, rainActive, rainIn, parseLevel,
 } from '../physics.js';
 
 let passed = 0, failed = 0;
@@ -10,15 +10,21 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('VERSION 0.3.0', VERSION === '0.3.0');
-check('12 woods at M3', LEVELS.length === 12);
+check('VERSION 0.4.0', VERSION === '0.4.0');
+check('12 woods at M4', LEVELS.length === 12);
 check('truffle counts 3/5/6/5/7/7/6/7/8/7/9/10',
   LEVELS.map((l) => parseLevel(l).truffles.length).join() ===
   '3,5,6,5,7,7,6,7,8,7,9,10');
 check('basket smaller than truffles every wood',
   LEVELS.every((l) => l.basket < parseLevel(l).truffles.length));
-check('depth systems sealed at M3',
-  LEVELS.every((l) => !l.rules.rain && !l.rules.boar && !l.rules.shallow));
+check('depth systems unsealed on schedule (VII rain, VIII boar, IX shallow, X-XII all)',
+  LEVELS.slice(0, 6).every((l) => !l.rules.rain && !l.rules.boar && !l.rules.shallow) &&
+  LEVELS[6].rules.rain && !LEVELS[6].rules.boar && !LEVELS[6].rules.shallow &&
+  !LEVELS[7].rules.rain && LEVELS[7].rules.boar && !LEVELS[7].rules.shallow &&
+  !LEVELS[8].rules.rain && !LEVELS[8].rules.boar && LEVELS[8].rules.shallow &&
+  LEVELS.slice(9).every((l) => l.rules.rain && l.rules.boar && l.rules.shallow));
+check('effective basket smaller than truffles every wood',
+  LEVELS.every((l) => capacity(l) < parseLevel(l).truffles.length));
 check('depth data rides in every wood (rain/boar path)',
   LEVELS.every((l) => l.rainEvery > 0 && l.boarPath.length >= 4));
 check('boar tell never sits on a truffle or the cottage (no oracle)',
@@ -31,7 +37,7 @@ check('boar tell never sits on a truffle or the cottage (no oracle)',
 check('sawtooth pacing IV rest < III spike < V build < VI spike',
   LEVELS[3].par < LEVELS[2].par && LEVELS[2].par < LEVELS[4].par &&
   LEVELS[4].par < LEVELS[5].par);
-check('sawtooth VII rest < VI spike < VIII, X rest < IX, XII climax > XI',
+check('sawtooth VII rest < VI < VIII < IX spike, X rest < IX, XII climax > XI',
   LEVELS[6].par < LEVELS[5].par && LEVELS[5].par < LEVELS[7].par &&
   LEVELS[9].par < LEVELS[8].par && LEVELS[11].par > LEVELS[10].par &&
   LEVELS[11].par === Math.max(...LEVELS.map((l) => l.par)));
@@ -158,27 +164,31 @@ for (const lv of LEVELS) {
     ['S', 'A', 'B'].includes(rankFor(lv, Math.floor((lv.par + lv.dusk) / 2))));
 }
 
-// ---- depth systems bound (sealed in UI, live in sim) ----
+// ---- depth systems live in their teaching woods ----
 // rain: vague scent during the front
 {
-  const lv = { ...L1, rules: { rain: true, boar: false, shallow: false } };
+  const lv = LEVELS[6]; // VII The Rain Hollow
   let st = createState(lv);
-  st = { ...st, turn: lv.rainEvery }; // turn % rainEvery === 0 < rainTurns
-  check('rain front active on schedule', rainActive(st) === true);
+  check('wood VII opens dry, front forecast counts in',
+    rainActive(st) === false && rainIn(st) === lv.rainEvery - lv.rainTurns);
+  st = { ...st, turn: lv.rainEvery - lv.rainTurns };
+  check('rain front active on schedule', rainActive(st) === true && rainIn(st) === 0);
   const sc = scent(st);
   check('rain scent is vague with a word label',
     sc.vague === true && sc.count === null && ['none', 'faint', 'strong'].includes(sc.label));
-  st = { ...st, turn: lv.rainEvery + lv.rainTurns };
+  st = { ...st, turn: lv.rainEvery };
   check('rain passes, scent exact again', rainActive(st) === false && scent(st).vague === false);
 }
 // shallow basket: capacity -1, dig denial at the lower cap
 {
-  const lv = { ...L1, rules: { rain: false, boar: false, shallow: true } };
-  check('shallow basket capacity -1', capacity(lv) === L1.basket - 1);
+  const lv = LEVELS[8]; // IX The Long Carry
+  check('shallow basket capacity -1 (IX holds 2)', capacity(lv) === lv.basket - 1 && capacity(lv) === 2);
+  check('combined woods hold one less (XI/XII hold 3)',
+    capacity(LEVELS[10]) === 3 && capacity(LEVELS[11]) === 3);
 }
 // boar: tile blocked, adjacency scatters (scent vague next turn)
 {
-  const lv = { ...L1, rules: { rain: false, boar: true, shallow: false } };
+  const lv = LEVELS[7]; // VIII The Boar's Round
   let st = createState(lv);
   const b = boarPos(st);
   check('boar patrol position from turn', b.x === lv.boarPath[0][0] && b.y === lv.boarPath[0][1]);
