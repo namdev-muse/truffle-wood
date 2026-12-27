@@ -1,4 +1,4 @@
-// The Truffle Wood v0.2.0 — bot gates. Solver certifies par;
+// The Truffle Wood v0.3.0 — bot gates. Solver certifies par;
 // one-strategy bots (greedy scent-chase, dig-everywhere,
 // random, no-input) must fail the deeper woods. Bots read
 // only what a player reads: scent counts and their own memory

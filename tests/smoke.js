@@ -1,4 +1,4 @@
-// The Truffle Wood v0.2.0 — sim smoke tests (pure physics).
+// The Truffle Wood v0.3.0 — sim smoke tests (pure physics).
 import {
   VERSION, LEVELS, createState, applyAction, scent, capacity,
   rankFor, solve, boarPos, rainActive, parseLevel,
@@ -10,13 +10,14 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('VERSION 0.2.0', VERSION === '0.2.0');
-check('6 woods at M2', LEVELS.length === 6);
-check('truffle counts 3/5/6/5/7/7',
-  LEVELS.map((l) => parseLevel(l).truffles.length).join() === '3,5,6,5,7,7');
+check('VERSION 0.3.0', VERSION === '0.3.0');
+check('12 woods at M3', LEVELS.length === 12);
+check('truffle counts 3/5/6/5/7/7/6/7/8/7/9/10',
+  LEVELS.map((l) => parseLevel(l).truffles.length).join() ===
+  '3,5,6,5,7,7,6,7,8,7,9,10');
 check('basket smaller than truffles every wood',
   LEVELS.every((l) => l.basket < parseLevel(l).truffles.length));
-check('depth systems sealed at M2',
+check('depth systems sealed at M3',
   LEVELS.every((l) => !l.rules.rain && !l.rules.boar && !l.rules.shallow));
 check('depth data rides in every wood (rain/boar path)',
   LEVELS.every((l) => l.rainEvery > 0 && l.boarPath.length >= 4));
@@ -30,6 +31,30 @@ check('boar tell never sits on a truffle or the cottage (no oracle)',
 check('sawtooth pacing IV rest < III spike < V build < VI spike',
   LEVELS[3].par < LEVELS[2].par && LEVELS[2].par < LEVELS[4].par &&
   LEVELS[4].par < LEVELS[5].par);
+check('sawtooth VII rest < VI spike < VIII, X rest < IX, XII climax > XI',
+  LEVELS[6].par < LEVELS[5].par && LEVELS[5].par < LEVELS[7].par &&
+  LEVELS[9].par < LEVELS[8].par && LEVELS[11].par > LEVELS[10].par &&
+  LEVELS[11].par === Math.max(...LEVELS.map((l) => l.par)));
+check('boar patrols VII-XII step tile-to-tile (no teleport)',
+  LEVELS.slice(6).every((l) => l.boarPath.every((b, i) => {
+    const n = l.boarPath[(i + 1) % l.boarPath.length];
+    return Math.abs(b[0] - n[0]) + Math.abs(b[1] - n[1]) === 1;
+  })));
+check('every wood fully reachable from the cottage',
+  LEVELS.every((l) => {
+    const p = parseLevel(l);
+    const seen = new Set([p.home.x + ',' + p.home.y]);
+    const q = [[p.home.x, p.home.y]];
+    while (q.length) {
+      const [x, y] = q.shift();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+        if (!p.walls.has(k) && nx >= 0 && ny >= 0 && nx < p.w && ny < p.h &&
+            !seen.has(k)) { seen.add(k); q.push([nx, ny]); }
+      }
+    }
+    return seen.size === p.w * p.h - p.walls.size;
+  }));
 check('boar path tiles are walkable',
   LEVELS.every((l) => {
     const p = parseLevel(l);
