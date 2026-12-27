@@ -7,7 +7,6 @@ where the count falls away, and carry every truffle home to
 the cottage before the light goes.
 
 **Play:** https://namdev-muse.github.io/truffle-wood/
-*(live once the sprint's first milestone run deploys v0.1.0)*
 
 ![The field journal over the live wood](docs/screenshots/menu-1280x720.png)
 
@@ -37,13 +36,17 @@ One verb: **walk the wood**.
   **.** waits a turn. Settings cover sound, volume, reduce
   shake and reduce flashing.
 
-Three woods are open in v0.1.0 — The Cottage Clearing, Russet
-Hollow and The Old Oak Stand. The journal's sealed chips (VII,
-VIII, IX, X–XII) mark deeper rules whose tells are already in
-the wood: a rain-dark cloud bank, a boar at its wallow, a
-shallow spare basket on the cottage step.
+Six woods are open in v0.2.0 — The Cottage Clearing, Russet
+Hollow, The Old Oak Stand, The Fern Ride (a quieter rest),
+The Two Rides (one oak wall, two ways round) and The Deep
+Stand. The journal's sealed chips (VII, VIII, IX, X–XII) mark
+deeper rules whose tells are already in the wood and plainer
+the deeper you walk: a rain-dark cloud bank hanging nearer
+over the back oaks, a boar at its churned wallow, a shallow
+spare basket beside a full-size one on the cottage step.
 
 ![Wood I, first scent](docs/screenshots/wood1-1280x720.png)
+![Wood VI, The Deep Stand](docs/screenshots/wood6-1280x720.png)
 ![Digging where the scent falls away](docs/screenshots/wood1-mid-1280x720.png)
 
 ## Design notes
@@ -61,7 +64,7 @@ shallow spare basket on the cottage step.
 - **Depth, sealed.** Rain fronts (scent turns vague), the
   boar (patrol, blocked tile, scattered hound) and the
   shallow basket are bound in the sim and smoke-tested, but
-  sealed in the UI at M1. They unseal one at a time later in
+  sealed in the UI through M2. They unseal one at a time later in
   the sprint (VII / VIII / IX, combined X–XII).
 
 ## Tech

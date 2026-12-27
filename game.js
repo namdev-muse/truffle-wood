@@ -1,4 +1,4 @@
-// The Truffle Wood v0.1.0 — 3D autumn-wood scent puzzle.
+// The Truffle Wood v0.2.0 — 3D autumn-wood scent puzzle.
 // Three.js 0.160.0, vanilla, no build step. The sim lives in
 // physics.js (pure, deterministic); this file renders the
 // golden-dusk oak wood, the keeper and hound, and the
@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {
   VERSION, LEVELS, ROMAN, createState, applyAction, scent,
   capacity, rankFor, boarPos,
-} from './physics.js?v=0.1.0';
+} from './physics.js?v=0.2.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -270,9 +270,18 @@ function buildCottage() {
   g.add(win);
   g.add(mesh(new THREE.BoxGeometry(0.04, 0.34, 0.06), MAT.timber, 0.36, 0.55, 0.65, false));
   g.add(mesh(new THREE.BoxGeometry(0.36, 0.04, 0.06), MAT.timber, 0.36, 0.55, 0.65, false));
-  // shallow-basket tell: a small spare basket on the step
+  // shallow-basket tell: a small spare basket on the step,
+  // beside a full-size one so the shortfall reads at a glance
   const spare = mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.2, 9, 1, true), MAT.basket, 0.62, 0.1, 0.78);
   g.add(spare);
+  const spareRim = mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 14), MAT.timber, 0.62, 0.2, 0.78);
+  spareRim.rotation.x = Math.PI / 2;
+  g.add(spareRim);
+  const full = mesh(new THREE.CylinderGeometry(0.27, 0.19, 0.36, 10, 1, true), MAT.basket, 0.14, 0.18, 0.88);
+  g.add(full);
+  const fullRim = mesh(new THREE.TorusGeometry(0.27, 0.032, 6, 16), MAT.timber, 0.14, 0.36, 0.88);
+  fullRim.rotation.x = Math.PI / 2;
+  g.add(fullRim);
   return g;
 }
 
@@ -559,13 +568,31 @@ function buildWorld() {
   world.add(ring);
   world.userData.homeRing = ring;
 
-  // rain tell: a dark cloud bank waiting at the back of the wood
+  // rain tell: a dark cloud bank waiting at the back of the
+  // wood, nearer, lower and heavier the deeper the wood —
+  // by VI it hangs over the back oaks with rain streaks under it
+  const near = Math.min(1, (level.n - 1) / 5);
+  const cloudMat = MAT.cloud.clone();
+  cloudMat.color = new THREE.Color(0x5e6470).lerp(new THREE.Color(0x49505e), near);
   const clouds = new THREE.Group();
   for (let i = 0; i < 6; i++) {
-    const puff = mesh(new THREE.IcosahedronGeometry(1.1 + rnd() * 0.9, 1), MAT.cloud,
-      -w / 2 + i * (w / 5) + (rnd() - 0.5), 6.4 + rnd() * 0.7, -h / 2 - 4.5 - rnd() * 2, false);
+    const puff = mesh(new THREE.IcosahedronGeometry((1.1 + rnd() * 0.9) * (1 + near * 0.3), 1), cloudMat,
+      -w / 2 + i * (w / 5) + (rnd() - 0.5), 6.4 - near * 0.7 + rnd() * 0.7,
+      -h / 2 - 4.5 + near * 2.3 - rnd() * 2, false);
     puff.scale.y = 0.55;
     clouds.add(puff);
+  }
+  if (level.n >= 4) {
+    const streakMat = new THREE.MeshBasicMaterial({
+      color: 0x8fa3b8, transparent: true, opacity: 0.16 + near * 0.22,
+    });
+    for (let i = 0; i < 26; i++) {
+      const streak = mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.5 + rnd(), 4),
+        streakMat, -w / 2 + rnd() * w, 4.4 - near + rnd() * 0.6,
+        -h / 2 - 2.2 + near * 1.4 - rnd() * 1.6, false);
+      streak.rotation.z = 0.18;
+      clouds.add(streak);
+    }
   }
   world.add(clouds);
   world.userData.clouds = clouds;
@@ -577,6 +604,24 @@ function buildWorld() {
   boarMesh.position.set(bpw.x, 0.04, bpw.z);
   boarMesh.rotation.y = -0.7;
   world.add(boarMesh);
+  // the wallow: churned dark earth and bracken where the boar
+  // roots — plainer the deeper the wood
+  const wallow = mesh(new THREE.CircleGeometry(0.52, 20), MAT.earth, bpw.x, 0.055, bpw.z, false);
+  wallow.rotation.x = -Math.PI / 2;
+  world.add(wallow);
+  for (let i = 0; i < 7; i++) {
+    const clod = mesh(new THREE.IcosahedronGeometry(0.07 + rnd() * 0.07, 0), MAT.earth,
+      bpw.x + (rnd() - 0.5) * 0.95, 0.07, bpw.z + (rnd() - 0.5) * 0.95);
+    clod.scale.y = 0.55;
+    world.add(clod);
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + rnd() * 0.5;
+    const frond = mesh(new THREE.ConeGeometry(0.06, 0.5, 5), MAT.canopyD,
+      bpw.x + Math.cos(a) * 0.62, 0.22, bpw.z + Math.sin(a) * 0.62);
+    frond.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+    world.add(frond);
+  }
 
   dugGroup = new THREE.Group();
   world.add(dugGroup);

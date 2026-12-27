@@ -1,4 +1,4 @@
-// The Truffle Wood v0.1.0 — pure deterministic sim.
+// The Truffle Wood v0.2.0 — pure deterministic sim.
 // No DOM, no randomness: walking, scent, digging, basket,
 // dusk, named denials and ranks live here; the browser only
 // animates them.
@@ -20,7 +20,7 @@
 // already dug over.
 //
 // Depth systems, bound here behind per-wood rules flags and
-// SEALED at M1 (shown as "?" chips, tells drawn in the wood:
+// SEALED through M2 (shown as "?" chips, tells drawn in the wood:
 // a rain-dark cloud bank, the boar at its wallow, a shallow
 // basket on the cottage step). They unseal one at a time —
 // rain VII, the boar VIII, the shallow basket IX, all three
@@ -37,7 +37,7 @@
 // the direct line, the shallow basket punishes both. The
 // journal shows scent, basket and dusk — never the truffles.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII',
   'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -62,7 +62,7 @@ export const LEVELS = [
     ],
     rules: { rain: false, boar: false, shallow: false },
     rainEvery: 9, rainTurns: 3,
-    boarPath: [[6, 1], [6, 2], [6, 3], [6, 4], [5, 4], [5, 3]],
+    boarPath: [[6, 1], [6, 2], [6, 3], [6, 4]],
   },
   {
     n: 2, name: 'Russet Hollow', place: 'Deeper litter, longer shadows',
@@ -79,7 +79,7 @@ export const LEVELS = [
     ],
     rules: { rain: false, boar: false, shallow: false },
     rainEvery: 9, rainTurns: 3,
-    boarPath: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [6, 5]],
+    boarPath: [[7, 2], [7, 3], [7, 4], [7, 5], [6, 5]],
   },
   {
     n: 3, name: 'The Old Oak Stand', place: 'Six truffles, one failing light',
@@ -97,7 +97,62 @@ export const LEVELS = [
     ],
     rules: { rain: false, boar: false, shallow: false },
     rainEvery: 8, rainTurns: 3,
-    boarPath: [[8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 6]],
+    boarPath: [[8, 2], [8, 3], [8, 4], [8, 5], [8, 6]],
+  },
+  {
+    n: 4, name: 'The Fern Ride', place: 'A quieter ride, deep fern',
+    basket: 3, par: 37, dusk: 52,
+    hint: 'A rest after the Old Oak Stand — follow a falling count, and let the basket fill before you turn for home.',
+    map: [
+      '#########',
+      '#C......#',
+      '#.##.T..#',
+      '#..T....#',
+      '#....##.#',
+      '#.T...T.#',
+      '#....T..#',
+      '#########',
+    ],
+    rules: { rain: false, boar: false, shallow: false },
+    rainEvery: 8, rainTurns: 3,
+    boarPath: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6], [6, 6]],
+  },
+  {
+    n: 5, name: 'The Two Rides', place: 'One oak wall, two ways round',
+    basket: 3, par: 53, dusk: 70,
+    hint: 'An oak wall splits this wood — choose a ride and commit; crossing back and forth eats the light.',
+    map: [
+      '##########',
+      '#CT..#..T#',
+      '#..T.#...#',
+      '#....#T#.#',
+      '#.##.....#',
+      '#T...##T.#',
+      '#...T....#',
+      '##########',
+    ],
+    rules: { rain: false, boar: false, shallow: false },
+    rainEvery: 8, rainTurns: 3,
+    boarPath: [[8, 2], [8, 3], [8, 4], [8, 5], [8, 6], [7, 6]],
+  },
+  {
+    n: 6, name: 'The Deep Stand', place: 'Seven truffles, the light going',
+    basket: 3, par: 59, dusk: 80,
+    hint: 'The deep stand: settle the far scent first while the basket is empty, and dig your way home.',
+    map: [
+      '###########',
+      '#C...#...T#',
+      '#..T....#.#',
+      '#.##.T....#',
+      '#....##T#.#',
+      '#T......#.#',
+      '#..T.#.T..#',
+      '#.........#',
+      '###########',
+    ],
+    rules: { rain: false, boar: false, shallow: false },
+    rainEvery: 7, rainTurns: 3,
+    boarPath: [[9, 2], [9, 3], [9, 4], [9, 5], [9, 6], [9, 7], [8, 7]],
   },
 ];
 
