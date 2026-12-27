@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Truffle Wood</title>
+<meta name="description" content="A 3D autumn-wood scent puzzle. Walk the oak litter with keeper and hound, read the hound's scent count, dig where it falls away, and carry every truffle home before dusk.">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css?v=0.1.0">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="floaters" aria-hidden="true"></div>
+
+<div id="hud" class="hidden">
+  <section id="journal" aria-label="Field journal">
+    <div class="journal-head">
+      <h1 id="wood-name">The Cottage Clearing</h1>
+      <div id="turn-box" aria-label="Turns to dusk">
+        <span id="turn-count">0 / 40</span>
+        <span id="turn-sub">turns · par 23</span>
+      </div>
+    </div>
+    <p id="wood-sub">Golden dusk, first scent · Wood I</p>
+    <div id="dusk-bar" aria-hidden="true"><div id="dusk-fill"></div></div>
+    <div id="scent-row">
+      <span id="scent-label">Hound scent</span>
+      <span id="scent-pips" aria-hidden="true"></span>
+      <strong id="scent-count">0 nearby</strong>
+    </div>
+    <div id="basket-row">
+      <span id="basket-label">Basket</span>
+      <span id="basket-pips" aria-hidden="true"></span>
+      <span id="delivered-label">0 of 3 home</span>
+    </div>
+    <p id="hint"></p>
+    <div id="rule-chips"></div>
+    <p id="readout" role="status">The hound is waiting on your word.</p>
+  </section>
+
+  <div id="banner" class="hidden" role="status"></div>
+
+  <nav id="compass" aria-label="Walk">
+    <button class="step-btn" data-step="0,-1" aria-label="Walk north">↑</button>
+    <button class="step-btn" data-step="-1,0" aria-label="Walk west">←</button>
+    <button class="step-btn" data-step="1,0" aria-label="Walk east">→</button>
+    <button class="step-btn" data-step="0,1" aria-label="Walk south">↓</button>
+  </nav>
+
+  <nav id="controls" aria-label="Keeper's tools">
+    <button id="dig-btn" class="tool-btn dig"><span>Dig here</span><kbd>D</kbd></button>
+    <button id="wait-btn" class="tool-btn"><span>Wait</span><kbd>.</kbd></button>
+    <button id="restart-btn" class="round-btn" title="Walk the wood anew (R)" aria-label="Restart wood">R</button>
+    <button id="pause-btn" class="round-btn" title="Pause (P)" aria-label="Pause">II</button>
+    <button id="mute-btn" class="round-btn" title="Sound (M)" aria-label="Sound">Snd</button>
+    <button id="menu-btn" class="round-btn" title="Field journal (Esc)" aria-label="Menu">≡</button>
+  </nav>
+</div>
+
+<div id="menu" class="overlay">
+  <section class="journal-cover">
+    <div class="cover-rule"><span class="acorn-mark" aria-hidden="true">❦</span></div>
+    <h1 class="title">The Truffle Wood</h1>
+    <p class="tagline">Golden dusk in the oak litter. Walk with your
+    hound, read her scent — how many truffles lie beside you, never
+    which tile — dig where the count falls away, and carry every
+    one home to the cottage before the light goes.</p>
+    <button id="play-btn" class="leather-btn big"><span>Take up the basket</span></button>
+    <div id="wood-cards"></div>
+    <div id="menu-chips">
+      <span class="chip sealed">? · VII</span>
+      <span class="chip sealed">? · VIII</span>
+      <span class="chip sealed">? · IX</span>
+      <span class="chip sealed">? · X–XII</span>
+    </div>
+    <div class="cover-foot">
+      <button id="how-btn" class="ghost-btn">How to walk the wood</button>
+      <button id="settings-btn" class="ghost-btn">Settings</button>
+    </div>
+  </section>
+</div>
+
+<div id="how" class="overlay hidden">
+  <section class="journal-cover small">
+    <h2>How to walk the wood</h2>
+    <p>One verb: <strong>walk the wood</strong>. Step with
+    <strong>arrow keys</strong> (or W/A/S), the compass, or a click on a
+    neighbouring tile. Truffles lie hidden under the leaf litter; the
+    hound's <strong>scent count</strong> tells you how many undug
+    truffles are in the eight tiles beside you — never which one.
+    Read two counts against each other and the wood narrows.</p>
+    <p><strong>D</strong> (or clicking your own tile) digs where you
+    stand and spends a turn: a truffle goes in the basket, bare earth
+    is named and the turn is gone. The basket holds fewer than the
+    wood hides, so trips home to the <strong>cottage</strong> — which
+    empties the basket as you arrive — are part of the route. Bring
+    every truffle home before <strong>dusk</strong>; rank is graded on
+    turns against par. Refusals are named and free: an oak trunk, a
+    far click, a dig with a full basket.</p>
+    <p><strong>R</strong> walks the wood anew, <strong>P</strong>
+    pauses, <strong>M</strong> mutes, <strong>.</strong> waits a turn.
+    Three deeper rules wait sealed in the journal — their tells are
+    already in the wood, if you know where to look.</p>
+    <button class="leather-btn close-btn" data-close="how"><span>Back to the journal</span></button>
+  </section>
+</div>
+
+<div id="settings" class="overlay hidden">
+  <section class="journal-cover small">
+    <h2>Settings</h2>
+    <label class="set-row"><span>Sound</span>
+      <input type="checkbox" id="set-sound" checked></label>
+    <label class="set-row"><span>Volume</span>
+      <input type="range" id="set-volume" min="0" max="100" value="70"></label>
+    <label class="set-row"><span>Reduce shake</span>
+      <input type="checkbox" id="set-shake"></label>
+    <label class="set-row"><span>Reduce flashing</span>
+      <input type="checkbox" id="set-flash"></label>
+    <button class="leather-btn close-btn" data-close="settings"><span>Back to the journal</span></button>
+  </section>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <section class="journal-cover small">
+    <h2>The hound sits. Dusk waits.</h2>
+    <p>The light holds while you rest — no turns pass here.</p>
+    <button id="resume-btn" class="leather-btn big"><span>Walk on</span></button>
+    <div class="cover-foot">
+      <button id="pause-restart-btn" class="ghost-btn">Walk the wood anew</button>
+      <button id="pause-menu-btn" class="ghost-btn">Field journal</button>
+    </div>
+  </section>
+</div>
+
+<div id="end" class="overlay hidden">
+  <section class="journal-cover small">
+    <div id="rank-seal" aria-hidden="true">S</div>
+    <h2 id="end-title">Every truffle home</h2>
+    <p id="end-text"></p>
+    <button id="next-btn" class="leather-btn big"><span>Next wood</span></button>
+    <div class="cover-foot">
+      <button id="end-retry-btn" class="ghost-btn">Walk it anew</button>
+      <button id="end-menu-btn" class="ghost-btn">Field journal</button>
+    </div>
+  </section>
+</div>
+
+<script type="module" src="game.js?v=0.1.0"></script>
+</body>
+</html>

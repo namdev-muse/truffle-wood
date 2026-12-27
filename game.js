@@ -1,0 +1,1106 @@
+// The Truffle Wood v0.1.0 — 3D autumn-wood scent puzzle.
+// Three.js 0.160.0, vanilla, no build step. The sim lives in
+// physics.js (pure, deterministic); this file renders the
+// golden-dusk oak wood, the keeper and hound, and the
+// field-journal UI, and turns discrete taps into sim actions.
+import * as THREE from 'three';
+import {
+  VERSION, LEVELS, ROMAN, createState, applyAction, scent,
+  capacity, rankFor, boarPos,
+} from './physics.js?v=0.1.0';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const unlockAll = params.get('unlock') === '1';
+
+// ---------- save ----------
+const SAVE_KEY = 'truffle-wood-save-v1';
+let save = { unlocked: 3, ranks: {}, settings: { sound: true, volume: 70, shake: false, flash: false } };
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) save = { ...save, ...JSON.parse(raw) };
+} catch { /* fresh journal */ }
+save.unlocked = Math.max(3, save.unlocked || 3);
+function persist() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ }
+}
+
+// ---------- audio (Web Audio synth, no assets) ----------
+let audioCtx = null;
+function audio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch { return null; }
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function tone(freq, dur, type = 'sine', gain = 0.16, slide = 0) {
+  if (!save.settings.sound) return;
+  const ctx = audio(); if (!ctx) return;
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+  const vol = gain * (save.settings.volume / 100);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g).connect(ctx.destination);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
+function rustle(dur = 0.12, gain = 0.1, freq = 900) {
+  if (!save.settings.sound) return;
+  const ctx = audio(); if (!ctx) return;
+  const t = ctx.currentTime;
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass'; filter.frequency.value = freq; filter.Q.value = 0.8;
+  const g = ctx.createGain();
+  g.gain.value = gain * (save.settings.volume / 100);
+  src.connect(filter).connect(g).connect(ctx.destination);
+  src.start(t);
+}
+const sfx = {
+  tick: () => tone(660, 0.05, 'triangle', 0.05),
+  step: () => rustle(0.1, 0.07, 700 + Math.random() * 300),
+  dig: () => { rustle(0.22, 0.16, 380); tone(90, 0.18, 'sine', 0.14, -30); },
+  empty: () => { rustle(0.18, 0.1, 500); tone(160, 0.16, 'triangle', 0.08, -50); },
+  truffle: () => { tone(880, 0.14, 'sine', 0.14); setTimeout(() => tone(1318, 0.22, 'sine', 0.13), 90); },
+  delivered: () => { tone(587, 0.16, 'triangle', 0.13); setTimeout(() => tone(880, 0.24, 'triangle', 0.13), 110); },
+  denied: () => tone(196, 0.16, 'triangle', 0.1, -40),
+  scatter: () => { rustle(0.3, 0.18, 300); tone(130, 0.3, 'sawtooth', 0.06, 60); },
+  win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.34, 'triangle', 0.14), i * 130)),
+  lose: () => [392, 330, 262].forEach((f, i) => setTimeout(() => tone(f, 0.4, 'triangle', 0.12), i * 180)),
+};
+
+// ---------- renderer / scene ----------
+const canvas = $('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xe8b877);
+scene.fog = new THREE.Fog(0xe0a869, 26, 62);
+
+const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 140);
+let camTarget = new THREE.Vector3(0, 0, 0);
+let camDist = 17;
+let trauma = 0;
+function addTrauma(n) {
+  if (save.settings.shake) n *= 0.25;
+  trauma = Math.min(1, trauma + n);
+}
+
+const hemi = new THREE.HemisphereLight(0xffe3b3, 0x4c5a38, 0.95);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffc98a, 2.1);
+sun.position.set(-14, 18, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
+sun.shadow.camera.top = 16; sun.shadow.camera.bottom = -16;
+sun.shadow.bias = -0.0006;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x9db8d8, 0.35);
+fill.position.set(12, 10, -10);
+scene.add(fill);
+const cottageGlow = new THREE.PointLight(0xffb45e, 12, 9, 1.8);
+scene.add(cottageGlow);
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+let paused = false;
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); paused = true; });
+canvas.addEventListener('webglcontextrestored', () => { paused = false; });
+
+// ---------- materials / textures ----------
+function canvasTexture(draw, size = 256) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+let seed = 7;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+const litterTex = canvasTexture((g, s) => {
+  g.fillStyle = '#6d5a33'; g.fillRect(0, 0, s, s);
+  const cols = ['#8a6a35', '#a44a24', '#c47a2e', '#5c6238', '#7e5a2c', '#b85c2e', '#4c5a30'];
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = cols[Math.floor(rnd() * cols.length)];
+    g.save();
+    g.translate(rnd() * s, rnd() * s);
+    g.rotate(rnd() * Math.PI);
+    g.beginPath();
+    g.ellipse(0, 0, 3 + rnd() * 7, 2 + rnd() * 4, 0, 0, Math.PI * 2);
+    g.fill(); g.restore();
+  }
+});
+const barkTex = canvasTexture((g, s) => {
+  g.fillStyle = '#5a4030'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 130; i++) {
+    g.strokeStyle = rnd() > 0.5 ? '#4a3222' : '#6d5138';
+    g.lineWidth = 1 + rnd() * 3;
+    const x = rnd() * s;
+    g.beginPath(); g.moveTo(x, 0);
+    g.bezierCurveTo(x + rnd() * 14 - 7, s * 0.33, x + rnd() * 14 - 7, s * 0.66, x, s);
+    g.stroke();
+  }
+});
+const thatchTex = canvasTexture((g, s) => {
+  g.fillStyle = '#8a6a35'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 500; i++) {
+    g.strokeStyle = ['#75582a', '#9c7c40', '#6d4f24'][Math.floor(rnd() * 3)];
+    g.lineWidth = 1.4;
+    const x = rnd() * s, y = rnd() * s;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3 - rnd() * 6, y + 12 + rnd() * 16); g.stroke();
+  }
+});
+
+const MAT = {
+  trunk: new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.95 }),
+  canopyA: new THREE.MeshStandardMaterial({ color: 0xb85c2e, roughness: 0.9, flatShading: true }),
+  canopyB: new THREE.MeshStandardMaterial({ color: 0xc47a2e, roughness: 0.9, flatShading: true }),
+  canopyC: new THREE.MeshStandardMaterial({ color: 0x8a7a2e, roughness: 0.9, flatShading: true }),
+  canopyD: new THREE.MeshStandardMaterial({ color: 0x5c6238, roughness: 0.9, flatShading: true }),
+  earth: new THREE.MeshStandardMaterial({ color: 0x3d2a1a, roughness: 1 }),
+  stone: new THREE.MeshStandardMaterial({ color: 0x8a8278, roughness: 0.95, flatShading: true }),
+  cottageWall: new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.9 }),
+  thatch: new THREE.MeshStandardMaterial({ map: thatchTex, roughness: 1 }),
+  timber: new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.9 }),
+  window: new THREE.MeshStandardMaterial({ color: 0xffc46b, emissive: 0xff9a3c, emissiveIntensity: 1.6 }),
+  coat: new THREE.MeshStandardMaterial({ color: 0x4c6238, roughness: 0.85 }),
+  skin: new THREE.MeshStandardMaterial({ color: 0xd9a678, roughness: 0.7 }),
+  hat: new THREE.MeshStandardMaterial({ color: 0x6d4a28, roughness: 0.9 }),
+  scarf: new THREE.MeshStandardMaterial({ color: 0xa44a24, roughness: 0.9 }),
+  basket: new THREE.MeshStandardMaterial({ color: 0x9c7c40, roughness: 0.95 }),
+  truffle: new THREE.MeshStandardMaterial({ color: 0x2e2018, roughness: 0.65, flatShading: true }),
+  hound: new THREE.MeshStandardMaterial({ color: 0xc9a06b, roughness: 0.9 }),
+  houndDark: new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.9 }),
+  boar: new THREE.MeshStandardMaterial({ color: 0x4a3a30, roughness: 1, flatShading: true }),
+  cloud: new THREE.MeshStandardMaterial({ color: 0x5e6470, roughness: 1, flatShading: true }),
+};
+const CANOPIES = [MAT.canopyA, MAT.canopyB, MAT.canopyC, MAT.canopyD];
+
+function mesh(geo, mat, x = 0, y = 0, z = 0, shadow = true) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = shadow;
+  m.receiveShadow = true;
+  return m;
+}
+
+// ---------- world building ----------
+let world = null;       // group rebuilt per wood
+let tileMeshes = [];
+let dugGroup = null;
+let keeper = null, hound = null, boarMesh = null;
+let basketTruffles = [];
+let hoverRing = null;
+let level = LEVELS[0];
+let state = createState(level);
+let keeperPos = new THREE.Vector3();
+let houndPos = new THREE.Vector3();
+let keeperFacing = 0;
+
+const tileToWorld = (x, y) => new THREE.Vector3(
+  x - (state.parsed.w - 1) / 2, 0, y - (state.parsed.h - 1) / 2);
+
+function buildTree(scale = 1) {
+  const g = new THREE.Group();
+  const trunkH = 1.12 * scale;
+  const trunk = mesh(new THREE.CylinderGeometry(0.16 * scale, 0.3 * scale, trunkH, 7), MAT.trunk, 0, trunkH / 2, 0);
+  trunk.rotation.z = (rnd() - 0.5) * 0.09;
+  g.add(trunk);
+  // roots
+  for (let i = 0; i < 4; i++) {
+    const root = mesh(new THREE.ConeGeometry(0.11 * scale, 0.55 * scale, 5), MAT.trunk,
+      Math.cos(i * 1.7) * 0.3 * scale, 0.1, Math.sin(i * 1.7) * 0.3 * scale);
+    root.rotation.set(Math.sin(i * 1.7) * 1.1, 0, -Math.cos(i * 1.7) * 1.1);
+    g.add(root);
+  }
+  const mat = CANOPIES[Math.floor(rnd() * CANOPIES.length)];
+  const blobs = 3 + Math.floor(rnd() * 2);
+  for (let i = 0; i < blobs; i++) {
+    const r = (0.56 - i * 0.08) * scale;
+    const blob = mesh(new THREE.IcosahedronGeometry(r, 1),
+      i === 0 ? mat : CANOPIES[Math.floor(rnd() * CANOPIES.length)],
+      (rnd() - 0.5) * 0.5 * scale, trunkH + 0.34 * scale + i * 0.3 * scale, (rnd() - 0.5) * 0.5 * scale);
+    blob.scale.y = 0.82;
+    g.add(blob);
+  }
+  return g;
+}
+
+function buildCottage() {
+  const g = new THREE.Group();
+  const walls = mesh(new THREE.BoxGeometry(1.5, 0.95, 1.25), MAT.cottageWall, 0, 0.48, 0);
+  g.add(walls);
+  const roof = mesh(new THREE.ConeGeometry(1.25, 0.85, 4), MAT.thatch, 0, 1.38, 0);
+  roof.rotation.y = Math.PI / 4;
+  roof.scale.set(1.12, 1, 0.95);
+  g.add(roof);
+  const chimney = mesh(new THREE.BoxGeometry(0.24, 0.55, 0.24), MAT.stone, 0.42, 1.55, -0.2);
+  g.add(chimney);
+  // timber framing
+  for (const x of [-0.72, 0, 0.72]) g.add(mesh(new THREE.BoxGeometry(0.09, 0.95, 0.05), MAT.timber, x, 0.48, 0.64));
+  g.add(mesh(new THREE.BoxGeometry(1.52, 0.09, 0.05), MAT.timber, 0, 0.92, 0.64));
+  const door = mesh(new THREE.BoxGeometry(0.34, 0.62, 0.05), MAT.timber, -0.36, 0.32, 0.64);
+  g.add(door);
+  const win = mesh(new THREE.BoxGeometry(0.36, 0.34, 0.05), MAT.window, 0.36, 0.55, 0.64, false);
+  g.add(win);
+  g.add(mesh(new THREE.BoxGeometry(0.04, 0.34, 0.06), MAT.timber, 0.36, 0.55, 0.65, false));
+  g.add(mesh(new THREE.BoxGeometry(0.36, 0.04, 0.06), MAT.timber, 0.36, 0.55, 0.65, false));
+  // shallow-basket tell: a small spare basket on the step
+  const spare = mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.2, 9, 1, true), MAT.basket, 0.62, 0.1, 0.78);
+  g.add(spare);
+  return g;
+}
+
+function buildKeeper() {
+  const g = new THREE.Group();
+  const coat = mesh(new THREE.CylinderGeometry(0.21, 0.34, 0.78, 10), MAT.coat, 0, 0.42, 0);
+  g.add(coat);
+  const belt = mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.1, 10), MAT.timber, 0, 0.52, 0);
+  g.add(belt);
+  const head = mesh(new THREE.SphereGeometry(0.19, 14, 12), MAT.skin, 0, 0.99, 0);
+  g.add(head);
+  const beard = mesh(new THREE.ConeGeometry(0.14, 0.3, 8),
+    new THREE.MeshStandardMaterial({ color: 0x8a8278, roughness: 1 }), 0, 0.84, 0.1);
+  beard.rotation.x = 0.35;
+  g.add(beard);
+  const scarf = mesh(new THREE.TorusGeometry(0.16, 0.07, 8, 14), MAT.scarf, 0, 0.85, 0);
+  scarf.rotation.x = Math.PI / 2;
+  g.add(scarf);
+  const brim = mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.05, 14), MAT.hat, 0, 1.13, 0);
+  g.add(brim);
+  const crown = mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.24, 12), MAT.hat, 0, 1.26, 0);
+  g.add(crown);
+  // arms; right holds the digging spade
+  const armL = mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.5, 7), MAT.coat, -0.3, 0.58, 0.05);
+  armL.rotation.z = 0.5; g.add(armL);
+  const armR = mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.5, 7), MAT.coat, 0.3, 0.58, 0.08);
+  armR.rotation.z = -0.55; armR.rotation.x = -0.3; g.add(armR);
+  const spade = new THREE.Group();
+  spade.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.62, 6), MAT.timber, 0, 0, 0));
+  const blade = mesh(new THREE.ConeGeometry(0.11, 0.3, 6), MAT.stone, 0, -0.44, 0);
+  blade.rotation.x = Math.PI; blade.scale.z = 0.35;
+  spade.add(blade);
+  spade.position.set(0.46, 0.52, 0.18);
+  spade.rotation.z = -0.35;
+  g.add(spade);
+  g.userData.spade = spade;
+  // basket on the back, truffles appear as they are dug
+  const basket = mesh(new THREE.CylinderGeometry(0.26, 0.18, 0.34, 10, 1, true), MAT.basket, 0, 0.62, -0.34);
+  g.add(basket);
+  const rim = mesh(new THREE.TorusGeometry(0.26, 0.035, 7, 16), MAT.timber, 0, 0.79, -0.34);
+  rim.rotation.x = Math.PI / 2;
+  g.add(rim);
+  basketTruffles = [];
+  for (let i = 0; i < 4; i++) {
+    const t = mesh(new THREE.IcosahedronGeometry(0.11, 0), MAT.truffle,
+      (i % 2 - 0.5) * 0.2, 0.82, -0.34 + (Math.floor(i / 2) - 0.5) * 0.18);
+    t.visible = false;
+    g.add(t);
+    basketTruffles.push(t);
+  }
+  // boots
+  g.add(mesh(new THREE.BoxGeometry(0.13, 0.1, 0.24), MAT.timber, -0.13, 0.05, 0.05));
+  g.add(mesh(new THREE.BoxGeometry(0.13, 0.1, 0.24), MAT.timber, 0.13, 0.05, 0.05));
+  return g;
+}
+
+function buildHound() {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.SphereGeometry(0.3, 14, 11), MAT.hound, 0, 0.38, 0);
+  body.scale.set(0.78, 0.72, 1.25);
+  g.add(body);
+  const saddle = mesh(new THREE.SphereGeometry(0.27, 12, 9), MAT.houndDark, 0, 0.46, -0.08);
+  saddle.scale.set(0.72, 0.55, 1.0);
+  g.add(saddle);
+  const head = new THREE.Group();
+  head.position.set(0, 0.52, 0.42);
+  const skull = mesh(new THREE.SphereGeometry(0.19, 13, 11), MAT.hound, 0, 0, 0);
+  skull.scale.set(0.85, 0.8, 1.0);
+  head.add(skull);
+  const snout = mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.26, 8), MAT.houndDark, 0, -0.05, 0.22);
+  snout.rotation.x = Math.PI / 2 - 0.25;
+  head.add(snout);
+  head.add(mesh(new THREE.SphereGeometry(0.045, 8, 7),
+    new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.5 }), 0, -0.01, 0.36, false));
+  for (const sx of [-1, 1]) {
+    const ear = mesh(new THREE.ConeGeometry(0.09, 0.34, 7), MAT.houndDark, sx * 0.16, -0.08, -0.02);
+    ear.rotation.z = sx * 0.5;
+    ear.scale.z = 0.45;
+    head.add(ear);
+    head.add(mesh(new THREE.SphereGeometry(0.032, 8, 7),
+      new THREE.MeshStandardMaterial({ color: 0x241a12 }), sx * 0.09, 0.05, 0.15, false));
+  }
+  g.add(head);
+  g.userData.head = head;
+  for (const [lx, lz] of [[-0.14, 0.24], [0.14, 0.24], [-0.14, -0.26], [0.14, -0.26]]) {
+    g.add(mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.34, 7), MAT.hound, lx, 0.17, lz));
+  }
+  const tail = mesh(new THREE.CylinderGeometry(0.035, 0.055, 0.42, 7), MAT.houndDark, 0, 0.52, -0.46);
+  tail.rotation.x = -0.9;
+  g.add(tail);
+  g.userData.tail = tail;
+  const collar = mesh(new THREE.TorusGeometry(0.17, 0.04, 7, 14), MAT.scarf, 0, 0.5, 0.34);
+  collar.rotation.x = Math.PI / 2 - 0.4;
+  g.add(collar);
+  return g;
+}
+
+function buildBoar() {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.SphereGeometry(0.42, 12, 10), MAT.boar, 0, 0.42, 0);
+  body.scale.set(0.85, 0.8, 1.3);
+  g.add(body);
+  const head = mesh(new THREE.ConeGeometry(0.3, 0.55, 9), MAT.boar, 0, 0.38, 0.62);
+  head.rotation.x = Math.PI / 2 + 0.25;
+  g.add(head);
+  for (const sx of [-1, 1]) {
+    const tusk = mesh(new THREE.ConeGeometry(0.04, 0.22, 6),
+      new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.6 }), sx * 0.17, 0.3, 0.78);
+    tusk.rotation.x = -0.5; tusk.rotation.z = sx * -0.4;
+    g.add(tusk);
+    const ear = mesh(new THREE.ConeGeometry(0.09, 0.2, 6), MAT.boar, sx * 0.2, 0.72, 0.42);
+    g.add(ear);
+  }
+  for (const [lx, lz] of [[-0.2, 0.3], [0.2, 0.3], [-0.2, -0.34], [0.2, -0.34]]) {
+    g.add(mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.34, 7), MAT.boar, lx, 0.17, lz));
+  }
+  // bristle ridge
+  for (let i = 0; i < 6; i++) {
+    const bristle = mesh(new THREE.ConeGeometry(0.07, 0.24, 5), MAT.boar, 0, 0.78, 0.35 - i * 0.16);
+    bristle.rotation.x = -0.35;
+    g.add(bristle);
+  }
+  return g;
+}
+
+// ---------- particles (pooled) ----------
+const particles = [];
+function spawnParticles(pos, color, count, speed = 1.6, size = 0.07, life = 0.8, up = 2.2) {
+  for (let i = 0; i < count; i++) {
+    let p = particles.find((q) => !q.active);
+    if (!p) {
+      if (particles.length > 260) return;
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0),
+        new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }));
+      m.castShadow = false;
+      scene.add(m);
+      p = { mesh: m, vel: new THREE.Vector3(), active: false, life: 0, maxLife: 1 };
+      particles.push(p);
+    }
+    p.active = true;
+    p.life = 0;
+    p.maxLife = life * (0.6 + Math.random() * 0.7);
+    p.mesh.visible = true;
+    p.mesh.material.color.set(color);
+    p.mesh.scale.setScalar(size * (0.6 + Math.random() * 0.9));
+    p.mesh.position.copy(pos);
+    p.vel.set((Math.random() - 0.5) * speed, up * (0.5 + Math.random() * 0.8),
+      (Math.random() - 0.5) * speed);
+    p.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+  }
+}
+function updateParticles(dt) {
+  for (const p of particles) {
+    if (!p.active) continue;
+    p.life += dt;
+    if (p.life >= p.maxLife) { p.active = false; p.mesh.visible = false; continue; }
+    p.vel.y -= 5.5 * dt;
+    p.mesh.position.addScaledVector(p.vel, dt);
+    if (p.mesh.position.y < 0.04) { p.mesh.position.y = 0.04; p.vel.y *= -0.3; }
+    p.mesh.rotation.x += dt * 4;
+    p.mesh.rotation.z += dt * 3;
+  }
+}
+
+// falling leaves (ambient, always drifting)
+let leafPoints = null;
+function buildLeaves(w, h) {
+  const N = 220;
+  const pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * (w + 14);
+    pos[i * 3 + 1] = Math.random() * 7;
+    pos[i * 3 + 2] = (Math.random() - 0.5) * (h + 12);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({
+    color: 0xd98e32, size: 0.14, transparent: true, opacity: 0.85,
+    depthWrite: false,
+  });
+  leafPoints = new THREE.Points(geo, mat);
+  return leafPoints;
+}
+
+function buildWorld() {
+  if (world) {
+    scene.remove(world);
+    world.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  }
+  seed = 1000 + level.n * 137;
+  world = new THREE.Group();
+  tileMeshes = [];
+  const { w, h, walls, home } = state.parsed;
+
+  // far ground apron
+  const apron = mesh(new THREE.CircleGeometry(34, 40),
+    new THREE.MeshStandardMaterial({ map: litterTex, roughness: 1, color: 0xb8a888 }), 0, -0.06, 0, false);
+  apron.rotation.x = -Math.PI / 2;
+  apron.material.map = litterTex.clone();
+  apron.material.map.repeat.set(16, 16);
+  apron.material.map.needsUpdate = true;
+  world.add(apron);
+
+  // litter tiles
+  const tileGeo = new THREE.BoxGeometry(0.97, 0.09, 0.97);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = tileToWorld(x, y);
+      const tint = 1.02 + rnd() * 0.3;
+      const mat = new THREE.MeshStandardMaterial({
+        map: litterTex, roughness: 1,
+        color: new THREE.Color(tint, tint * (0.94 + rnd() * 0.08), tint * 0.88),
+      });
+      const tile = mesh(tileGeo, mat, p.x, 0, p.z, false);
+      tile.userData = { x, y };
+      world.add(tile);
+      tileMeshes.push(tile);
+      // scattered stones / fern tufts / mushrooms (dressing, never a tell)
+      const roll = rnd();
+      if (!walls.has(x + ',' + y) && !(x === home.x && y === home.y)) {
+        if (roll < 0.1) {
+          const stone = mesh(new THREE.IcosahedronGeometry(0.09 + rnd() * 0.08, 0), MAT.stone,
+            p.x + (rnd() - 0.5) * 0.6, 0.07, p.z + (rnd() - 0.5) * 0.6);
+          stone.scale.y = 0.6;
+          world.add(stone);
+        } else if (roll < 0.2) {
+          for (let i = 0; i < 3; i++) {
+            const shroom = new THREE.Group();
+            shroom.add(mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.12, 6),
+              new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.9 }), 0, 0.06, 0));
+            const cap = mesh(new THREE.ConeGeometry(0.09, 0.09, 9),
+              new THREE.MeshStandardMaterial({ color: 0xa44a24, roughness: 0.8 }), 0, 0.15, 0);
+            shroom.add(cap);
+            shroom.position.set(p.x + (rnd() - 0.5) * 0.7, 0.04, p.z + (rnd() - 0.5) * 0.7);
+            world.add(shroom);
+          }
+        } else if (roll < 0.34) {
+          for (let i = 0; i < 4; i++) {
+            const frond = mesh(new THREE.ConeGeometry(0.05, 0.42, 5), MAT.canopyD,
+              p.x + (rnd() - 0.5) * 0.55, 0.2, p.z + (rnd() - 0.5) * 0.55);
+            frond.rotation.set((rnd() - 0.5) * 0.8, 0, (rnd() - 0.5) * 0.8);
+            world.add(frond);
+          }
+        }
+      }
+    }
+  }
+
+  // oaks on wall tiles
+  for (const key of walls) {
+    const [x, y] = key.split(',').map(Number);
+    const p = tileToWorld(x, y);
+    const border = x === 0 || y === 0 || x === w - 1 || y === h - 1;
+    const tree = buildTree(border ? 0.92 + rnd() * 0.28 : 0.78 + rnd() * 0.2);
+    tree.position.set(p.x + (rnd() - 0.5) * 0.2, 0.02, p.z + (rnd() - 0.5) * 0.2);
+    tree.rotation.y = rnd() * Math.PI * 2;
+    world.add(tree);
+  }
+  // surrounding forest ring (background layer)
+  for (let i = 0; i < 46; i++) {
+    const angle = (i / 46) * Math.PI * 2 + rnd() * 0.12;
+    const dist = Math.max(w, h) * 0.78 + 4.5 + rnd() * 7;
+    const rx = Math.cos(angle) * dist;
+    const rz = Math.sin(angle) * dist * 0.82;
+    if (rz > h / 2 + 1.5 && Math.abs(rx) < w / 2 + 4) continue; // keep the south sightline open
+    const tree = buildTree(1.25 + rnd() * 0.8);
+    tree.position.set(rx, -0.05, rz);
+    tree.rotation.y = rnd() * Math.PI * 2;
+    world.add(tree);
+  }
+
+  // cottage beside the home tile, window lit
+  const homeP = tileToWorld(home.x, home.y);
+  const cottage = buildCottage();
+  cottage.position.set(homeP.x - 0.55, 0.04, homeP.z - 0.62);
+  cottage.rotation.y = 0.5;
+  world.add(cottage);
+  cottageGlow.position.set(homeP.x - 0.2, 0.8, homeP.z - 0.1);
+  // home marker ring
+  const ring = mesh(new THREE.RingGeometry(0.34, 0.44, 28),
+    new THREE.MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.75, side: THREE.DoubleSide }),
+    homeP.x, 0.07, homeP.z, false);
+  ring.rotation.x = -Math.PI / 2;
+  world.add(ring);
+  world.userData.homeRing = ring;
+
+  // rain tell: a dark cloud bank waiting at the back of the wood
+  const clouds = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const puff = mesh(new THREE.IcosahedronGeometry(1.1 + rnd() * 0.9, 1), MAT.cloud,
+      -w / 2 + i * (w / 5) + (rnd() - 0.5), 6.4 + rnd() * 0.7, -h / 2 - 4.5 - rnd() * 2, false);
+    puff.scale.y = 0.55;
+    clouds.add(puff);
+  }
+  world.add(clouds);
+  world.userData.clouds = clouds;
+
+  // boar tell: grazing at its wallow (sealed) / patrolling (bound)
+  boarMesh = buildBoar();
+  const bp = boarPos(state) || { x: home.x, y: home.y };
+  const bpw = tileToWorld(bp.x, bp.y);
+  boarMesh.position.set(bpw.x, 0.04, bpw.z);
+  boarMesh.rotation.y = -0.7;
+  world.add(boarMesh);
+
+  dugGroup = new THREE.Group();
+  world.add(dugGroup);
+
+  keeper = buildKeeper();
+  keeper.scale.setScalar(1.28);
+  world.add(keeper);
+  hound = buildHound();
+  hound.scale.setScalar(1.18);
+  world.add(hound);
+
+  hoverRing = mesh(new THREE.RingGeometry(0.36, 0.47, 4),
+    new THREE.MeshBasicMaterial({ color: 0xffe9bb, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+    0, 0.08, 0, false);
+  hoverRing.rotation.x = -Math.PI / 2;
+  hoverRing.rotation.z = Math.PI / 4;
+  hoverRing.visible = false;
+  world.add(hoverRing);
+
+  world.add(buildLeaves(w, h));
+  scene.add(world);
+
+  keeperPos.copy(tileToWorld(state.x, state.y));
+  houndPos.copy(keeperPos).add(new THREE.Vector3(-0.55, 0, 0.45));
+  camTarget.set(-1.15, 0, 0.35);
+  camDist = Math.max(w, h) * 1.5 + 3.6;
+  syncActors(1);
+}
+
+function markDug(x, y, found) {
+  const p = tileToWorld(x, y);
+  const disc = mesh(new THREE.CircleGeometry(0.4, 18), MAT.earth, p.x, 0.062, p.z, false);
+  disc.rotation.x = -Math.PI / 2;
+  dugGroup.add(disc);
+  for (let i = 0; i < 5; i++) {
+    const mound = mesh(new THREE.IcosahedronGeometry(0.09 + Math.random() * 0.07, 0), MAT.earth,
+      p.x + (Math.random() - 0.5) * 0.65, 0.08, p.z + (Math.random() - 0.5) * 0.65);
+    mound.scale.y = 0.55;
+    dugGroup.add(mound);
+  }
+  if (found) {
+    const t = mesh(new THREE.IcosahedronGeometry(0.16, 0), MAT.truffle, p.x, 0.2, p.z);
+    dugGroup.add(t);
+    setTimeout(() => { dugGroup.remove(t); }, 900);
+  }
+}
+
+function syncActors(snap = 0) {
+  if (!keeper) return;
+  keeper.position.copy(keeperPos);
+  keeper.rotation.y = keeperFacing;
+  hound.position.copy(houndPos);
+  const toKeeper = Math.atan2(keeperPos.x - houndPos.x, keeperPos.z - houndPos.z);
+  hound.rotation.y = toKeeper;
+  basketTruffles.forEach((t, i) => { t.visible = i < state.basket; });
+  if (boarMesh && level.rules.boar) {
+    const bp = boarPos(state);
+    if (bp) {
+      const p = tileToWorld(bp.x, bp.y);
+      boarMesh.position.lerp(new THREE.Vector3(p.x, 0.04, p.z), snap ? 1 : 0.12);
+    }
+  }
+}
+
+// ---------- dusk light ----------
+const SKY_DAY = new THREE.Color(0xe8b877);
+const SKY_DUSK = new THREE.Color(0x4a4470);
+const FOG_DAY = new THREE.Color(0xe0a869);
+const FOG_DUSK = new THREE.Color(0x3d3a5c);
+function updateDusk() {
+  const t = Math.min(1, state.turn / level.dusk);
+  scene.background.copy(SKY_DAY).lerp(SKY_DUSK, t * 0.85);
+  scene.fog.color.copy(FOG_DAY).lerp(FOG_DUSK, t * 0.85);
+  sun.intensity = 2.1 - t * 1.25;
+  sun.color.setHex(0xffc98a).lerp(new THREE.Color(0xff8a5c), t);
+  hemi.intensity = 0.95 - t * 0.35;
+  cottageGlow.intensity = 10 + t * 16;
+  $('dusk-fill').style.width = `${Math.max(0, 100 - t * 100)}%`;
+}
+
+// ---------- UI ----------
+let screen = 'menu'; // menu | playing | pause | end
+let bannerTimer = null;
+function showBanner(text, ms = 1600) {
+  const b = $('banner');
+  b.textContent = text;
+  b.classList.remove('hidden');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => b.classList.add('hidden'), ms);
+}
+function floater(text, worldPos) {
+  const v = worldPos.clone().project(camera);
+  const el = document.createElement('div');
+  el.className = 'floater';
+  el.textContent = text;
+  el.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
+  el.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
+  $('floaters').appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+}
+
+function pips(el, total, on, cls) {
+  el.innerHTML = '';
+  for (let i = 0; i < total; i++) {
+    const s = document.createElement('span');
+    s.className = 'pip' + (i < on ? ' ' + cls : '');
+    el.appendChild(s);
+  }
+}
+
+function refreshHUD(readout) {
+  $('wood-name').textContent = level.name;
+  $('wood-sub').textContent = `${level.place} · Wood ${ROMAN[level.n - 1]}`;
+  $('turn-count').textContent = `${state.turn} / ${level.dusk}`;
+  $('turn-sub').textContent = `turns · par ${level.par}`;
+  $('hint').textContent = level.hint;
+  const sc = scent(state);
+  $('scent-count').textContent = sc.vague
+    ? `${sc.label} scent`
+    : `${sc.count} nearby`;
+  pips($('scent-pips'), 4, sc.vague ? (sc.label === 'strong' ? 3 : sc.label === 'faint' ? 1 : 0) : Math.min(4, sc.count), 'scent-on');
+  pips($('basket-pips'), capacity(level), state.basket, 'on');
+  const total = state.parsed.truffles.length;
+  $('delivered-label').textContent = `${state.delivered} of ${total} home`;
+  const chips = $('rule-chips');
+  chips.innerHTML = '';
+  const rules = [
+    ['Rain front', 'VII', level.rules.rain],
+    ['The boar', 'VIII', level.rules.boar],
+    ['Shallow basket', 'IX', level.rules.shallow],
+  ];
+  for (const [name, roman, live] of rules) {
+    const c = document.createElement('span');
+    c.className = 'chip' + (live ? ' live' : ' sealed');
+    c.textContent = live ? `${name} · ${roman}` : `? · ${roman}`;
+    chips.appendChild(c);
+  }
+  if (readout) $('readout').textContent = readout;
+  updateDusk();
+}
+
+function buildCards() {
+  const wrap = $('wood-cards');
+  wrap.innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const lv = LEVELS[i];
+    const btn = document.createElement('button');
+    btn.className = 'wood-card';
+    const open = lv && (unlockAll || i < save.unlocked);
+    btn.disabled = !open;
+    const rank = lv ? save.ranks[lv.n] : null;
+    btn.innerHTML =
+      `<span class="roman">${ROMAN[i]}</span>` +
+      `<span class="wname">${lv ? lv.name : 'not yet walked'}</span>` +
+      `<span class="wrank">${rank ? 'Rank ' + rank : open ? '·' : '✦'}</span>`;
+    if (open) {
+      btn.addEventListener('click', () => { sfx.tick(); startWood(lv.n); });
+    }
+    wrap.appendChild(btn);
+  }
+}
+
+function show(id) {
+  for (const o of ['menu', 'how', 'settings', 'pause', 'end']) {
+    $(o).classList.toggle('hidden', o !== id);
+  }
+  if (!id) for (const o of ['menu', 'how', 'settings', 'pause', 'end']) $(o).classList.add('hidden');
+}
+
+function startWood(n) {
+  level = LEVELS.find((l) => l.n === n) || LEVELS[0];
+  state = createState(level);
+  buildWorld();
+  screen = 'playing';
+  $('hud').classList.remove('hidden');
+  show(null);
+  refreshHUD('The hound lifts her nose. Walk, and read the scent.');
+  showBanner(`Wood ${ROMAN[level.n - 1]} — ${level.name}`);
+  $('dig-btn').focus({ preventScroll: true });
+}
+
+function toMenu() {
+  screen = 'menu';
+  $('hud').classList.add('hidden');
+  buildCards();
+  show('menu');
+  // menu backdrop: the current wood, keeper idling by the cottage
+  refreshHUD();
+}
+
+function endWood() {
+  screen = 'end';
+  const total = state.parsed.truffles.length;
+  if (state.status === 'won') {
+    const rank = rankFor(level, state.turn);
+    const prev = save.ranks[level.n];
+    const order = { S: 3, A: 2, B: 1 };
+    if (!prev || order[rank] > order[prev]) save.ranks[level.n] = rank;
+    save.unlocked = Math.max(save.unlocked, Math.min(12, level.n + 1));
+    persist();
+    $('rank-seal').textContent = rank;
+    $('rank-seal').classList.remove('lost');
+    $('end-title').textContent = 'Every truffle home';
+    $('end-text').textContent =
+      `${total} truffles in the cottage store, ${state.turn} turns ` +
+      `against a par of ${level.par} and dusk at ${level.dusk}. ` +
+      `The hound gets the good supper tonight. Rank ${rank}.`;
+    $('next-btn').style.display = LEVELS.some((l) => l.n === level.n + 1) ? '' : 'none';
+    sfx.win();
+    spawnParticles(keeperPos.clone().add(new THREE.Vector3(0, 1.4, 0)),
+      0xd98e32, save.settings.flash ? 14 : 42, 2.4, 0.08, 1.1, 2.6);
+  } else {
+    $('rank-seal').textContent = '☾';
+    $('rank-seal').classList.add('lost');
+    $('end-title').textContent = 'Dusk takes the wood';
+    const missing = total - state.delivered;
+    $('end-text').textContent =
+      `The light goes with ${missing} truffle${missing === 1 ? '' : 's'} ` +
+      `still out — ${state.basket} in the basket, ` +
+      `${total - state.delivered - state.basket} under the litter. ` +
+      `Walk it anew (R); the scent will read clearer.`;
+    $('next-btn').style.display = 'none';
+    sfx.lose();
+  }
+  show('end');
+  $('next-btn').focus({ preventScroll: true });
+}
+
+// ---------- actions ----------
+let digAnim = 0;
+function doAction(action) {
+  if (screen !== 'playing') return { denied: 'not playing' };
+  const prevScent = scent(state).count;
+  const { state: next, events, denied } = applyAction(state, action);
+  if (denied) {
+    sfx.denied();
+    refreshHUD(denied);
+    addTrauma(0.08);
+    return { denied };
+  }
+  state = next;
+  let readout = null;
+  for (const e of events) {
+    if (e.type === 'step') {
+      sfx.step();
+      keeperFacing = Math.atan2(action.dx, action.dy);
+      const p = tileToWorld(state.x, state.y);
+      spawnParticles(p.clone().add(new THREE.Vector3(0, 0.12, 0)),
+        0xb85c2e, 5, 0.9, 0.05, 0.55, 1.1);
+    } else if (e.type === 'truffle') {
+      sfx.dig(); setTimeout(() => sfx.truffle(), 140);
+      digAnim = 1;
+      markDug(e.x, e.y, true);
+      const p = tileToWorld(e.x, e.y);
+      spawnParticles(p.clone().add(new THREE.Vector3(0, 0.25, 0)), 0x4a3220, 26, 1.7, 0.08, 0.8, 2.4);
+      spawnParticles(p.clone().add(new THREE.Vector3(0, 0.5, 0)), 0xd98e32, 12, 1.1, 0.06, 0.9, 1.8);
+      floater('Truffle!', p.clone().add(new THREE.Vector3(0, 1.3, 0)));
+      addTrauma(0.16);
+      readout = state.basket >= capacity(level)
+        ? 'A truffle — and the basket is full. Home to the cottage.'
+        : 'A truffle, dark and earthy. Into the basket.';
+    } else if (e.type === 'empty') {
+      sfx.empty();
+      digAnim = 1;
+      markDug(e.x, e.y, false);
+      const p = tileToWorld(e.x, e.y);
+      spawnParticles(p.clone().add(new THREE.Vector3(0, 0.2, 0)), 0x5c4630, 16, 1.3, 0.07, 0.7, 1.9);
+      floater('bare earth', p.clone().add(new THREE.Vector3(0, 1.1, 0)));
+      addTrauma(0.1);
+      readout = 'Bare earth and root hairs. The hound sneezes, apologetic.';
+    } else if (e.type === 'delivered') {
+      sfx.delivered();
+      floater(`${e.count} home`, keeperPos.clone().add(new THREE.Vector3(0, 1.5, 0)));
+      readout = `${e.count} truffle${e.count === 1 ? '' : 's'} into the cottage store. Basket empty, light ${level.dusk - state.turn} turns deep.`;
+    } else if (e.type === 'scatter') {
+      sfx.scatter();
+      addTrauma(0.34);
+      readout = 'The boar bursts from the bracken — the hound scatters, scent lost a turn!';
+    } else if (e.type === 'wait') {
+      readout = 'You wait, listening to the wood settle.';
+    }
+  }
+  if (!readout) {
+    const sc = scent(state);
+    if (sc.vague) readout = 'Rain on the litter — the scent reads vague.';
+    else if (sc.count === 0 && prevScent > 0) readout = 'The scent falls away under your boots. Dig here?';
+    else if (sc.count > 0) readout = `The hound's tail beats: ${sc.count} beside you.`;
+    else readout = 'No scent here. The litter keeps its counsel.';
+  }
+  refreshHUD(readout);
+  if (state.status !== 'playing') {
+    setTimeout(endWood, 750);
+  }
+  return { denied: null, events };
+}
+
+const step = (dx, dy) => doAction({ type: 'step', dx, dy });
+
+// ---------- input ----------
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (screen === 'menu') {
+    if (k === 'enter' || k === ' ') { e.preventDefault(); startWood(Math.min(save.unlocked, LEVELS.length)); }
+    return;
+  }
+  if (screen === 'end') {
+    if (k === 'r') startWood(level.n);
+    if (k === 'enter' && state.status === 'won' && LEVELS.some((l) => l.n === level.n + 1)) startWood(level.n + 1);
+    if (k === 'escape') toMenu();
+    return;
+  }
+  if (k === 'm') { toggleMute(); return; }
+  if (screen === 'pause') {
+    if (k === 'p' || k === 'escape' || k === 'enter') resume();
+    return;
+  }
+  if (screen !== 'playing') return;
+  const dirs = {
+    w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1],
+    a: [-1, 0], arrowleft: [-1, 0], d: null, arrowright: [1, 0],
+  };
+  if (k === 'd' || k === ' ' || k === 'enter') { e.preventDefault(); doAction({ type: 'dig' }); }
+  else if (k in dirs && dirs[k]) { e.preventDefault(); step(dirs[k][0], dirs[k][1]); }
+  else if (k === '.') doAction({ type: 'wait' });
+  else if (k === 'r') startWood(level.n);
+  else if (k === 'p') pauseGame();
+  else if (k === 'escape') toMenu();
+});
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+function pickTile(e) {
+  pointer.x = (e.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(tileMeshes);
+  return hits.length ? hits[0].object.userData : null;
+}
+canvas.addEventListener('pointermove', (e) => {
+  if (screen !== 'playing') { if (hoverRing) hoverRing.visible = false; return; }
+  const t = pickTile(e);
+  if (!t) { hoverRing.visible = false; return; }
+  const p = tileToWorld(t.x, t.y);
+  hoverRing.position.set(p.x, 0.08, p.z);
+  hoverRing.visible = true;
+  const near = Math.abs(t.x - state.x) + Math.abs(t.y - state.y) <= 1;
+  hoverRing.material.color.setHex(near ? 0xffe9bb : 0xa44a24);
+});
+canvas.addEventListener('pointerdown', (e) => {
+  if (screen !== 'playing') return;
+  const t = pickTile(e);
+  if (!t) return;
+  const dx = t.x - state.x;
+  const dy = t.y - state.y;
+  if (dx === 0 && dy === 0) doAction({ type: 'dig' });
+  else if (Math.abs(dx) + Math.abs(dy) === 1) step(dx, dy);
+  else {
+    sfx.denied();
+    refreshHUD('Too far for one step — walk tile by tile, as the hound does.');
+  }
+});
+
+function pauseGame() {
+  if (screen !== 'playing') return;
+  screen = 'pause';
+  show('pause');
+  $('resume-btn').focus({ preventScroll: true });
+}
+function resume() {
+  screen = 'playing';
+  show(null);
+}
+function toggleMute() {
+  save.settings.sound = !save.settings.sound;
+  persist();
+  syncSettings();
+  refreshHUD(save.settings.sound ? 'Birdsong returns.' : 'The wood goes quiet.');
+}
+
+$('play-btn').addEventListener('click', () => { sfx.tick(); startWood(Math.min(save.unlocked, LEVELS.length)); });
+$('how-btn').addEventListener('click', () => { sfx.tick(); show('how'); });
+$('settings-btn').addEventListener('click', () => { sfx.tick(); show('settings'); });
+document.querySelectorAll('.close-btn').forEach((b) =>
+  b.addEventListener('click', () => { sfx.tick(); show(screen === 'menu' ? 'menu' : null); }));
+$('dig-btn').addEventListener('click', () => doAction({ type: 'dig' }));
+$('wait-btn').addEventListener('click', () => doAction({ type: 'wait' }));
+$('restart-btn').addEventListener('click', () => startWood(level.n));
+$('pause-btn').addEventListener('click', pauseGame);
+$('mute-btn').addEventListener('click', toggleMute);
+$('menu-btn').addEventListener('click', toMenu);
+document.querySelectorAll('.step-btn').forEach((b) =>
+  b.addEventListener('click', () => {
+    const [dx, dy] = b.dataset.step.split(',').map(Number);
+    step(dx, dy);
+  }));
+$('resume-btn').addEventListener('click', resume);
+$('pause-restart-btn').addEventListener('click', () => startWood(level.n));
+$('pause-menu-btn').addEventListener('click', toMenu);
+$('next-btn').addEventListener('click', () => startWood(level.n + 1));
+$('end-retry-btn').addEventListener('click', () => startWood(level.n));
+$('end-menu-btn').addEventListener('click', toMenu);
+
+function syncSettings() {
+  $('set-sound').checked = save.settings.sound;
+  $('set-volume').value = save.settings.volume;
+  $('set-shake').checked = save.settings.shake;
+  $('set-flash').checked = save.settings.flash;
+  $('mute-btn').textContent = save.settings.sound ? 'Snd' : 'Mut';
+}
+for (const [id, key, parse] of [
+  ['set-sound', 'sound', (el) => el.checked],
+  ['set-volume', 'volume', (el) => Number(el.value)],
+  ['set-shake', 'shake', (el) => el.checked],
+  ['set-flash', 'flash', (el) => el.checked],
+]) {
+  $(id).addEventListener('change', (e) => {
+    save.settings[key] = parse(e.target);
+    persist();
+    syncSettings();
+    sfx.tick();
+  });
+}
+syncSettings();
+
+// ---------- main loop ----------
+const clock = new THREE.Clock();
+let elapsed = 0;
+let scentPuffTimer = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (!paused) {
+    elapsed += dt;
+    // keeper glides to its tile; hound trots at heel
+    const target = tileToWorld(state.x, state.y);
+    keeperPos.lerp(target, 1 - Math.pow(0.0001, dt));
+    const heel = keeperPos.clone().add(new THREE.Vector3(
+      -Math.sin(keeperFacing) * 0.62 + 0.3, 0, -Math.cos(keeperFacing) * 0.62 + 0.3));
+    houndPos.lerp(heel, 1 - Math.pow(0.001, dt));
+    syncActors();
+    // idle life: keeper breath, hound sniff + tail, boar graze, clouds drift
+    if (keeper) {
+      keeper.position.y = Math.abs(Math.sin(elapsed * 2.1)) * 0.03;
+      if (digAnim > 0) {
+        digAnim = Math.max(0, digAnim - dt * 2.4);
+        const swing = Math.sin((1 - digAnim) * Math.PI);
+        keeper.rotation.x = swing * 0.32;
+        keeper.userData.spade.rotation.x = -swing * 0.9;
+      } else {
+        keeper.rotation.x = 0;
+        keeper.userData.spade.rotation.x = 0;
+      }
+    }
+    if (hound) {
+      const sc = screen === 'playing' ? scent(state) : { count: 0, vague: false };
+      const excitement = sc.vague ? 0.4 : Math.min(1, (sc.count || 0) / 3);
+      hound.userData.head.rotation.x = 0.35 + Math.sin(elapsed * (3 + excitement * 6)) * 0.14;
+      hound.userData.tail.rotation.z = Math.sin(elapsed * (4 + excitement * 11)) * (0.25 + excitement * 0.5);
+      hound.position.y = Math.abs(Math.sin(elapsed * 3.2)) * 0.02;
+      scentPuffTimer -= dt;
+      if (screen === 'playing' && excitement > 0 && scentPuffTimer <= 0) {
+        scentPuffTimer = 0.55 - excitement * 0.35;
+        spawnParticles(houndPos.clone().add(new THREE.Vector3(0, 0.55, 0)),
+          0xffe9bb, 2, 0.35, 0.045, 0.7, 0.55);
+      }
+    }
+    if (boarMesh) {
+      boarMesh.rotation.x = Math.sin(elapsed * 0.9) * 0.06;
+      if (level.rules.boar) syncActors();
+    }
+    if (world?.userData.clouds) {
+      world.userData.clouds.position.x = Math.sin(elapsed * 0.05) * 1.6;
+    }
+    if (world?.userData.homeRing) {
+      const s = 1 + Math.sin(elapsed * 2.4) * 0.12;
+      world.userData.homeRing.scale.set(s, s, 1);
+    }
+    if (leafPoints) {
+      const pos = leafPoints.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let y = pos.getY(i) - dt * (0.35 + (i % 5) * 0.07);
+        if (y < 0.05) y = 6.5 + Math.random();
+        pos.setY(i, y);
+        pos.setX(i, pos.getX(i) + Math.sin(elapsed * 1.3 + i) * dt * 0.35);
+      }
+      pos.needsUpdate = true;
+    }
+    updateParticles(dt);
+    // camera: gentle menu sway, trauma shake in play
+    trauma = Math.max(0, trauma - dt * 1.6);
+    const shake = trauma * trauma * 0.35;
+    const sway = screen === 'menu' ? Math.sin(elapsed * 0.16) * 1.6 : 0;
+    camera.position.set(
+      camTarget.x + sway + (Math.random() - 0.5) * shake,
+      camDist * 0.88 + (Math.random() - 0.5) * shake,
+      camTarget.z + camDist * 0.62);
+    camera.lookAt(camTarget.x, 0, camTarget.z - 0.4);
+  }
+  renderer.render(scene, camera);
+}
+
+// ---------- boot ----------
+buildWorld();
+buildCards();
+const startLevel = Number(params.get('level'));
+if (startLevel >= 1 && startLevel <= LEVELS.length) {
+  startWood(startLevel);
+} else {
+  toMenu();
+}
+animate();
+
+// Test / playtest hook (not in player-facing UI).
+window.__truffle = {
+  version: VERSION,
+  levels: LEVELS,
+  screen: () => screen,
+  state: () => ({
+    level: level.n, x: state.x, y: state.y, turn: state.turn,
+    basket: state.basket, delivered: state.delivered,
+    status: state.status, scent: scent(state),
+    total: state.parsed.truffles.length,
+  }),
+  start: (n) => startWood(n),
+  act: (a) => doAction(a),
+  readout: () => $('readout').textContent,
+};

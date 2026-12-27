@@ -1,0 +1,20 @@
+{
+  "description": "The Truffle Wood — a 3D autumn-wood scent puzzle. Walk the oak litter with keeper and hound, read the scent count, dig where it falls away, and carry every truffle home before dusk.",
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  },
+  "license": "MIT",
+  "name": "truffle-wood",
+  "private": true,
+  "scripts": {
+    "bot": "node tests/bot.js",
+    "render-check": "node tests/render-check.js",
+    "screenshots": "node tests/screenshots.js",
+    "serve": "python3 -m http.server 8994",
+    "smoke": "node tests/smoke.js",
+    "tail-check": "node tests/tail-check.js",
+    "test": "node tests/smoke.js && node tests/bot.js && node tests/tail-check.js"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
