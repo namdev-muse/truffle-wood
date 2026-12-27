@@ -1,4 +1,4 @@
-/* The Truffle Wood v0.4.0 — field-journal UI kit.
+/* The Truffle Wood v0.5.0 — field-journal UI kit.
    Cream canvas pages, stitched leather tabs, russet ink,
    moss-green seals. Custom-authored for this game. */
 :root {
@@ -23,6 +23,13 @@ html, body {
   background: #2c3a26;
 }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+/* dusk vignette: the wood darkens at the frame edges */
+body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 3;
+  background: radial-gradient(ellipse at 58% 46%, transparent 52%, rgba(30, 20, 10, 0.38) 100%);
+}
+#hud, .overlay, #floaters { z-index: 4; }
+#floaters { z-index: 5; }
 .hidden { display: none !important; }
 button { font-family: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible {
@@ -33,7 +40,7 @@ button:focus-visible, input:focus-visible {
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud button { pointer-events: auto; }
 #journal {
-  position: absolute; top: 18px; left: 18px; width: 348px;
+  position: absolute; top: 16px; left: 16px; width: 312px;
   max-width: calc(100vw - 36px);
   background:
     repeating-linear-gradient(0deg, transparent 0 27px, rgba(122, 74, 40, 0.07) 27px 28px),
@@ -50,7 +57,7 @@ button:focus-visible, input:focus-visible {
   to { transform: none; opacity: 1; }
 }
 .journal-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
-#wood-name { font-size: 23px; margin: 0; line-height: 1.1; color: var(--moss-deep); }
+#wood-name { font-size: 22px; margin: 0; line-height: 1.1; color: var(--moss-deep); }
 #turn-box {
   text-align: right; flex: none;
   border: 1.5px dashed var(--leather); border-radius: 8px;
@@ -70,17 +77,18 @@ button:focus-visible, input:focus-visible {
   transition: width 0.35s ease;
 }
 #scent-row, #basket-row {
-  display: flex; align-items: center; gap: 9px; margin-top: 10px;
+  display: flex; align-items: center; gap: 7px; margin-top: 10px; flex-wrap: nowrap;
   font-size: 15px;
 }
 #scent-label, #basket-label {
-  font-variant: small-caps; letter-spacing: 0.06em;
+  font-variant: small-caps; letter-spacing: 0.06em; white-space: nowrap;
   color: var(--moss-deep); font-weight: bold;
 }
-#scent-count { margin-left: auto; font-size: 19px; color: var(--russet-deep); }
+#scent-count { margin-left: auto; font-size: 20px; white-space: nowrap; color: var(--russet-deep); }
 #delivered-label { margin-left: auto; font-style: italic; color: var(--ink-soft); font-size: 13px; }
+#scent-pips, #basket-pips { white-space: nowrap; flex: none; }
 .pip {
-  display: inline-block; width: 15px; height: 15px; margin-right: 3px;
+  display: inline-block; width: 13px; height: 13px; margin-right: 2px;
   border-radius: 50% 50% 50% 4px; transform: rotate(45deg);
   border: 1.5px solid var(--leather-deep); background: rgba(255,255,255,0.35);
   vertical-align: -2px;
@@ -166,8 +174,11 @@ button:focus-visible, input:focus-visible {
   align-items: center; justify-content: center;
   padding: 20px; overflow-y: auto;
 }
+/* menu journal sits left; the live wood plays beside it */
+#menu { justify-content: flex-start; padding-left: 3.5vw; }
 .journal-cover {
-  width: 680px; max-width: 96vw; max-height: 94vh; overflow-y: auto;
+  position: relative;
+  width: 624px; max-width: 96vw; max-height: 94vh; overflow-y: auto;
   text-align: center;
   background:
     repeating-linear-gradient(0deg, transparent 0 29px, rgba(122, 74, 40, 0.06) 29px 30px),
@@ -179,6 +190,10 @@ button:focus-visible, input:focus-visible {
   padding: 20px 44px 18px;
   animation: cover-in 0.55s cubic-bezier(0.2, 1.35, 0.4, 1);
 }
+.journal-cover::after {
+  content: ''; position: absolute; inset: 9px; pointer-events: none;
+  border: 1.5px dashed rgba(122, 74, 40, 0.45); border-radius: 6px 16px 16px 6px;
+}
 .journal-cover.small { width: 560px; text-align: left; }
 .journal-cover.small h2 { text-align: center; }
 @keyframes cover-in {
@@ -187,10 +202,17 @@ button:focus-visible, input:focus-visible {
 }
 .cover-rule { color: var(--russet); font-size: 20px; letter-spacing: 0.4em; }
 .title {
-  font-size: 50px; margin: 6px 0 4px; line-height: 1.05;
-  color: var(--moss-deep); font-variant: small-caps; letter-spacing: 0.02em;
-  text-shadow: 0 2px 0 rgba(217, 142, 50, 0.45);
+  font-size: 54px; margin: 6px 0 4px; line-height: 1.05;
+  color: var(--moss-deep); font-variant: small-caps; letter-spacing: 0.03em;
+  text-shadow: 0 2px 0 rgba(217, 142, 50, 0.5), 0 5px 14px rgba(122, 74, 40, 0.3);
 }
+.cover-rule { position: relative; }
+.cover-rule::before, .cover-rule::after {
+  content: ''; position: absolute; top: 50%; width: 34%;
+  border-top: 1.5px dashed rgba(164, 74, 36, 0.55);
+}
+.cover-rule::before { left: 6%; }
+.cover-rule::after { right: 6%; }
 .tagline { font-size: 16.5px; line-height: 1.55; font-style: italic; color: var(--ink-soft); margin: 6px auto 13px; max-width: 540px; }
 .leather-btn.big { font-size: 21px; padding: 14px 34px; font-variant: small-caps; letter-spacing: 0.04em; }
 #wood-cards {
@@ -204,7 +226,11 @@ button:focus-visible, input:focus-visible {
   box-shadow: 0 5px 12px rgba(38, 24, 12, 0.25);
   transition: transform 0.12s ease, filter 0.12s ease;
 }
-.wood-card:hover:not(:disabled) { transform: translateY(-3px) rotate(-0.5deg); filter: brightness(1.05); }
+.wood-card:hover:not(:disabled) {
+  transform: translateY(-4px) rotate(-0.6deg); filter: brightness(1.06);
+  border-color: var(--russet); box-shadow: 0 10px 20px rgba(38, 24, 12, 0.35);
+}
+.wood-card:active:not(:disabled) { transform: translateY(-1px) scale(0.98); }
 .wood-card:disabled { opacity: 0.55; cursor: default; filter: sepia(0.5); }
 .wood-card .roman { display: block; font-size: 19px; font-weight: bold; color: var(--moss-deep); }
 .wood-card .wname { display: block; font-size: 11.5px; font-style: italic; color: var(--ink-soft); min-height: 28px; line-height: 1.25; }
@@ -262,6 +288,9 @@ button:focus-visible, input:focus-visible {
   to { opacity: 0; margin-top: -58px; }
 }
 
+@media (max-aspect-ratio: 5/4) {
+  #menu { justify-content: center; padding-left: 20px; }
+}
 @media (max-width: 760px) {
   #journal { width: 300px; padding: 11px 14px 10px 18px; }
   #wood-name { font-size: 19px; }

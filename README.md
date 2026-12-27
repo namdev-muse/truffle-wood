@@ -78,6 +78,11 @@ at a time and combined from X:
 - **Bots must fail.** Greedy scent-chasing, dig-everywhere,
   random walks (0/300) and no-input all fail at dusk in
   `tests/bot.js`; only triangulation and route planning win.
+- **PEAK pass (v0.5.0).** Board-filling desktop framing,
+  authored keeper/hound/boar, four litter variants, moss
+  apron and diorama plinth, lantern light, a directionless
+  scent pulse ring, and the journal menu beside the live
+  wood. Visual scorecard avg 2.5/3, no category below 2.
 - **Depth, unsealed (v0.4.0).** Rain, boar and shallow basket
   bind from VII / VIII / IX and combine X–XII. Ablation in
   `tests/bot.js`: the shallow basket raises solver par by
@@ -93,9 +98,12 @@ at a time and combined from X:
 Vanilla JavaScript + Three.js 0.160.0 (pinned CDN import map,
 no build step), static files on GitHub Pages. ACES tone
 mapping, soft shadows, fog for depth, procedural canvas
-textures (leaf litter, bark, thatch), pooled particles,
-falling leaves, Web Audio synth sound. Desktop-first;
-portrait and ultrawide layouts are size-swept in tests.
+textures (four leaf-litter variants, moss floor, speckled
+canopy, bark, thatch, basket weave), a raised diorama board
+in a layered forest, the keeper's lantern and a directionless
+scent pulse ring, pooled particles, falling leaves, Web
+Audio synth sound. Desktop-first; portrait and ultrawide
+layouts are size-swept in tests.
 
 ## Tests
 

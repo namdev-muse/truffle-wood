@@ -1,4 +1,4 @@
-// The Truffle Wood v0.4.0 — 3D autumn-wood scent puzzle.
+// The Truffle Wood v0.5.0 — 3D autumn-wood scent puzzle.
 // Three.js 0.160.0, vanilla, no build step. The sim lives in
 // physics.js (pure, deterministic); this file renders the
 // golden-dusk oak wood, the keeper and hound, and the
@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {
   VERSION, LEVELS, ROMAN, createState, applyAction, scent,
   capacity, rankFor, boarPos, rainActive, rainIn,
-} from './physics.js?v=0.4.0';
+} from './physics.js?v=0.5.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -82,11 +82,11 @@ const sfx = {
 // ---------- renderer / scene ----------
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.2;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -115,8 +115,17 @@ scene.add(sun);
 const fill = new THREE.DirectionalLight(0x9db8d8, 0.35);
 fill.position.set(12, 10, -10);
 scene.add(fill);
+// low amber rim from behind the back oaks, so keeper, hound
+// and boar separate from the litter in a still frame
+const rim = new THREE.DirectionalLight(0xffb45e, 0.85);
+rim.position.set(-6, 5, -14);
+scene.add(rim);
 const cottageGlow = new THREE.PointLight(0xffb45e, 12, 9, 1.8);
 scene.add(cottageGlow);
+// the keeper's lantern: a small warm pool that follows him
+// and matters more as dusk deepens
+const lanternGlow = new THREE.PointLight(0xffc46b, 3.5, 5.5, 1.9);
+scene.add(lanternGlow);
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
@@ -143,19 +152,126 @@ function canvasTexture(draw, size = 256) {
 let seed = 7;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-const litterTex = canvasTexture((g, s) => {
-  g.fillStyle = '#6d5a33'; g.fillRect(0, 0, s, s);
-  const cols = ['#8a6a35', '#a44a24', '#c47a2e', '#5c6238', '#7e5a2c', '#b85c2e', '#4c5a30'];
-  for (let i = 0; i < 900; i++) {
+// Four litter variants so neighbouring tiles never repeat the
+// same leaf pattern (M3 scorecard: materials 1). Each variant
+// leans a different way: russet, amber, moss-flecked, deep.
+function makeLitter(base, cols, flecks) {
+  return canvasTexture((g, s) => {
+    g.fillStyle = base; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < flecks; i++) {
+      g.fillStyle = cols[Math.floor(rnd() * cols.length)];
+      g.save();
+      g.translate(rnd() * s, rnd() * s);
+      g.rotate(rnd() * Math.PI);
+      g.beginPath();
+      g.ellipse(0, 0, 3 + rnd() * 7, 2 + rnd() * 4, 0, 0, Math.PI * 2);
+      g.fill();
+      // leaf vein
+      g.strokeStyle = 'rgba(46,32,18,0.35)';
+      g.lineWidth = 1;
+      g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, 0); g.stroke();
+      g.restore();
+    }
+    // acorns and pale flecks
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle = rnd() > 0.5 ? '#c9a86b' : '#e8dcc0';
+      g.beginPath();
+      g.ellipse(rnd() * s, rnd() * s, 2.2, 3.2, rnd() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}
+const litterTexes = [
+  makeLitter('#6d5a33', ['#8a6a35', '#a44a24', '#c47a2e', '#7e5a2c', '#b85c2e'], 900),
+  makeLitter('#715631', ['#b87a34', '#c47a2e', '#a44a24', '#8a6a35', '#d98e32'], 820),
+  makeLitter('#655a34', ['#6d6a38', '#7a7a3a', '#a44a24', '#8a6a35', '#5c6238'], 860),
+  makeLitter('#5e4630', ['#7e5a2c', '#8a4a28', '#6d5a33', '#b85c2e', '#54402a'], 940),
+];
+const litterTex = litterTexes[0];
+// Mossy woodland floor for the apron beyond the board: muted
+// green-brown so the played litter reads as the lit clearing.
+const mossTex = canvasTexture((g, s) => {
+  g.fillStyle = '#4a5230'; g.fillRect(0, 0, s, s);
+  const cols = ['#556038', '#3f4c2a', '#5c6238', '#6d5a33', '#7a5a30', '#46522e'];
+  for (let i = 0; i < 1100; i++) {
     g.fillStyle = cols[Math.floor(rnd() * cols.length)];
     g.save();
     g.translate(rnd() * s, rnd() * s);
     g.rotate(rnd() * Math.PI);
     g.beginPath();
-    g.ellipse(0, 0, 3 + rnd() * 7, 2 + rnd() * 4, 0, 0, Math.PI * 2);
+    g.ellipse(0, 0, 4 + rnd() * 9, 2.5 + rnd() * 5, 0, 0, Math.PI * 2);
+    g.fill(); g.restore();
+  }
+  for (let i = 0; i < 240; i++) { // russet leaf drift on the moss
+    g.fillStyle = ['#a44a24', '#c47a2e', '#8a5a2c'][Math.floor(rnd() * 3)];
+    g.save();
+    g.translate(rnd() * s, rnd() * s);
+    g.rotate(rnd() * Math.PI);
+    g.beginPath();
+    g.ellipse(0, 0, 3 + rnd() * 6, 2 + rnd() * 3.5, 0, 0, Math.PI * 2);
     g.fill(); g.restore();
   }
 });
+// Speckled leaf-cluster texture multiplied into canopy colours
+// so the blobs read as foliage, not flat facets.
+const canopyTex = canvasTexture((g, s) => {
+  g.fillStyle = '#cbb89a'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 1500; i++) {
+    const v = 120 + Math.floor(rnd() * 135);
+    g.fillStyle = `rgb(${v},${Math.floor(v * 0.88)},${Math.floor(v * 0.66)})`;
+    g.save();
+    g.translate(rnd() * s, rnd() * s);
+    g.rotate(rnd() * Math.PI);
+    g.beginPath();
+    g.ellipse(0, 0, 3 + rnd() * 6, 2 + rnd() * 4, 0, 0, Math.PI * 2);
+    g.fill(); g.restore();
+  }
+});
+// Woven basket / coat cloth
+const weaveTex = canvasTexture((g, s) => {
+  g.fillStyle = '#a8843f'; g.fillRect(0, 0, s, s);
+  for (let y = 0; y < s; y += 16) {
+    for (let x = 0; x < s; x += 16) {
+      g.fillStyle = ((x + y) / 16) % 2 ? '#966f31' : '#b8934a';
+      g.fillRect(x, y, 15, 15);
+    }
+  }
+  g.strokeStyle = 'rgba(70,48,20,0.5)';
+  for (let i = 0; i <= s; i += 16) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, s); g.stroke();
+    g.beginPath(); g.moveTo(0, i); g.lineTo(s, i); g.stroke();
+  }
+});
+// Soft round leaf sprite for falling leaves (square points
+// read as confetti pixels in stills)
+const leafSprite = canvasTexture((g, s) => {
+  g.clearRect(0, 0, s, s);
+  g.translate(s / 2, s / 2);
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.ellipse(0, 0, s * 0.34, s * 0.2, 0.6, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = 'rgba(120,80,40,0.8)';
+  g.lineWidth = 3;
+  g.beginPath(); g.moveTo(-s * 0.3, s * 0.18); g.lineTo(s * 0.3, -s * 0.18); g.stroke();
+}, 64);
+// Radial warm glow sprite (window, lantern, low sun)
+const glowTex = canvasTexture((g, s) => {
+  const grad = g.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s / 2);
+  grad.addColorStop(0, 'rgba(255,214,150,0.95)');
+  grad.addColorStop(0.4, 'rgba(255,178,92,0.45)');
+  grad.addColorStop(1, 'rgba(255,160,70,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, s, s);
+}, 128);
+function glowSprite(scale, opacity = 0.85) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, transparent: true, opacity, depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  }));
+  sp.scale.setScalar(scale);
+  return sp;
+}
 const barkTex = canvasTexture((g, s) => {
   g.fillStyle = '#5a4030'; g.fillRect(0, 0, s, s);
   for (let i = 0; i < 130; i++) {
@@ -179,25 +295,26 @@ const thatchTex = canvasTexture((g, s) => {
 
 const MAT = {
   trunk: new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.95 }),
-  canopyA: new THREE.MeshStandardMaterial({ color: 0xb85c2e, roughness: 0.9, flatShading: true }),
-  canopyB: new THREE.MeshStandardMaterial({ color: 0xc47a2e, roughness: 0.9, flatShading: true }),
-  canopyC: new THREE.MeshStandardMaterial({ color: 0x8a7a2e, roughness: 0.9, flatShading: true }),
-  canopyD: new THREE.MeshStandardMaterial({ color: 0x5c6238, roughness: 0.9, flatShading: true }),
+  canopyA: new THREE.MeshStandardMaterial({ color: 0xc46a36, map: canopyTex, roughness: 0.9, flatShading: true }),
+  canopyB: new THREE.MeshStandardMaterial({ color: 0xd98e32, map: canopyTex, roughness: 0.9, flatShading: true }),
+  canopyC: new THREE.MeshStandardMaterial({ color: 0x9c8a34, map: canopyTex, roughness: 0.9, flatShading: true }),
+  canopyD: new THREE.MeshStandardMaterial({ color: 0x6d7a40, map: canopyTex, roughness: 0.9, flatShading: true }),
   earth: new THREE.MeshStandardMaterial({ color: 0x3d2a1a, roughness: 1 }),
   stone: new THREE.MeshStandardMaterial({ color: 0x8a8278, roughness: 0.95, flatShading: true }),
   cottageWall: new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.9 }),
   thatch: new THREE.MeshStandardMaterial({ map: thatchTex, roughness: 1 }),
   timber: new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.9 }),
   window: new THREE.MeshStandardMaterial({ color: 0xffc46b, emissive: 0xff9a3c, emissiveIntensity: 1.6 }),
-  coat: new THREE.MeshStandardMaterial({ color: 0x4c6238, roughness: 0.85 }),
+  coat: new THREE.MeshStandardMaterial({ color: 0x55703e, roughness: 0.85 }),
   skin: new THREE.MeshStandardMaterial({ color: 0xd9a678, roughness: 0.7 }),
   hat: new THREE.MeshStandardMaterial({ color: 0x6d4a28, roughness: 0.9 }),
   scarf: new THREE.MeshStandardMaterial({ color: 0xa44a24, roughness: 0.9 }),
-  basket: new THREE.MeshStandardMaterial({ color: 0x9c7c40, roughness: 0.95 }),
+  basket: new THREE.MeshStandardMaterial({ map: weaveTex, roughness: 0.95, side: THREE.DoubleSide }),
   truffle: new THREE.MeshStandardMaterial({ color: 0x2e2018, roughness: 0.65, flatShading: true }),
   hound: new THREE.MeshStandardMaterial({ color: 0xc9a06b, roughness: 0.9 }),
   houndDark: new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.9 }),
-  boar: new THREE.MeshStandardMaterial({ color: 0x5d4836, roughness: 1, flatShading: true }),
+  boar: new THREE.MeshStandardMaterial({ color: 0x8a6f52, roughness: 1, flatShading: true }),
+  boarDark: new THREE.MeshStandardMaterial({ color: 0x4f3d2c, roughness: 1, flatShading: true }),
   cloud: new THREE.MeshStandardMaterial({ color: 0x5e6470, roughness: 1, flatShading: true }),
 };
 const CANOPIES = [MAT.canopyA, MAT.canopyB, MAT.canopyC, MAT.canopyD];
@@ -226,11 +343,12 @@ let keeperFacing = 0;
 const tileToWorld = (x, y) => new THREE.Vector3(
   x - (state.parsed.w - 1) / 2, 0, y - (state.parsed.h - 1) / 2);
 
-function buildTree(scale = 1) {
+function buildTree(scale = 1, canopyScale = 1, trunkScale = 1) {
   const g = new THREE.Group();
-  const trunkH = 1.12 * scale;
+  const trunkH = 1.12 * scale * trunkScale;
   const trunk = mesh(new THREE.CylinderGeometry(0.16 * scale, 0.3 * scale, trunkH, 7), MAT.trunk, 0, trunkH / 2, 0);
-  trunk.rotation.z = (rnd() - 0.5) * 0.09;
+  trunk.rotation.z = (rnd() - 0.5) * 0.16;
+  trunk.rotation.x = (rnd() - 0.5) * 0.1;
   g.add(trunk);
   // roots
   for (let i = 0; i < 4; i++) {
@@ -239,14 +357,24 @@ function buildTree(scale = 1) {
     root.rotation.set(Math.sin(i * 1.7) * 1.1, 0, -Math.cos(i * 1.7) * 1.1);
     g.add(root);
   }
+  // two branch stubs reaching into the canopy
+  for (const sx of [-1, 1]) {
+    const branch = mesh(new THREE.CylinderGeometry(0.05 * scale, 0.09 * scale, 0.72 * scale, 6),
+      MAT.trunk, sx * 0.24 * scale, trunkH + 0.14 * scale, 0);
+    branch.rotation.z = sx * -0.85;
+    g.add(branch);
+  }
   const mat = CANOPIES[Math.floor(rnd() * CANOPIES.length)];
-  const blobs = 3 + Math.floor(rnd() * 2);
+  const blobs = 4 + Math.floor(rnd() * 2);
   for (let i = 0; i < blobs; i++) {
-    const r = (0.56 - i * 0.08) * scale;
+    const r = (0.56 - i * 0.07) * scale * canopyScale;
     const blob = mesh(new THREE.IcosahedronGeometry(r, 1),
       i === 0 ? mat : CANOPIES[Math.floor(rnd() * CANOPIES.length)],
-      (rnd() - 0.5) * 0.5 * scale, trunkH + 0.34 * scale + i * 0.3 * scale, (rnd() - 0.5) * 0.5 * scale);
+      (rnd() - 0.5) * 0.55 * scale * canopyScale,
+      trunkH + 0.36 * scale + i * 0.27 * scale,
+      (rnd() - 0.5) * 0.55 * scale * canopyScale);
     blob.scale.y = 0.82;
+    blob.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
     g.add(blob);
   }
   return g;
@@ -283,6 +411,22 @@ function buildCottage() {
   const fullRim = mesh(new THREE.TorusGeometry(0.27, 0.032, 6, 16), MAT.timber, 0.14, 0.36, 0.88);
   fullRim.rotation.x = Math.PI / 2;
   g.add(fullRim);
+  // window glow, woodpile, doorstep stones
+  const winGlow = glowSprite(0.85, 0.55);
+  winGlow.position.set(0.36, 0.55, 0.78);
+  g.add(winGlow);
+  g.userData.winGlow = winGlow;
+  for (let i = 0; i < 6; i++) {
+    const log = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.62, 8), MAT.trunk,
+      -0.95 + (i % 3) * 0.2, 0.1 + Math.floor(i / 3) * 0.17, 0.35);
+    log.rotation.x = Math.PI / 2;
+    g.add(log);
+  }
+  for (let i = 0; i < 3; i++) {
+    const stepStone = mesh(new THREE.CylinderGeometry(0.16 - i * 0.02, 0.19 - i * 0.02, 0.05, 9),
+      new THREE.MeshStandardMaterial({ color: 0x6d6458, roughness: 1, flatShading: true }), -0.36 + i * 0.08, 0.03, 0.85 + i * 0.34, false);
+    g.add(stepStone);
+  }
   return g;
 }
 
@@ -301,7 +445,7 @@ function buildKeeper() {
   const scarf = mesh(new THREE.TorusGeometry(0.16, 0.07, 8, 14), MAT.scarf, 0, 0.85, 0);
   scarf.rotation.x = Math.PI / 2;
   g.add(scarf);
-  const brim = mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.05, 14), MAT.hat, 0, 1.13, 0);
+  const brim = mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.05, 14), MAT.hat, 0, 1.13, 0);
   g.add(brim);
   const crown = mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.24, 12), MAT.hat, 0, 1.26, 0);
   g.add(crown);
@@ -333,6 +477,29 @@ function buildKeeper() {
     g.add(t);
     basketTruffles.push(t);
   }
+  // scarf tail down the chest, hat band, coat buttons
+  const scarfTail = mesh(new THREE.BoxGeometry(0.13, 0.42, 0.05), MAT.scarf, 0.1, 0.62, 0.27);
+  scarfTail.rotation.x = 0.12;
+  g.add(scarfTail);
+  const hatBand = mesh(new THREE.CylinderGeometry(0.225, 0.235, 0.07, 12), MAT.scarf, 0, 1.18, 0);
+  g.add(hatBand);
+  for (let i = 0; i < 3; i++) {
+    g.add(mesh(new THREE.SphereGeometry(0.032, 8, 7),
+      new THREE.MeshStandardMaterial({ color: 0xd9b36b, roughness: 0.4, metalness: 0.5 }),
+      -0.07, 0.72 - i * 0.13, 0.3 - i * 0.02, false));
+  }
+  g.add(mesh(new THREE.SphereGeometry(0.05, 8, 7), MAT.skin, 0, 0.97, 0.19, false)); // nose
+  // lantern in the left hand — the warm point that reads at dusk
+  const lantern = new THREE.Group();
+  lantern.add(mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.05, 8), MAT.timber, 0, 0.1, 0));
+  const lampGlass = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 8), MAT.window, 0, 0, 0, false);
+  lantern.add(lampGlass);
+  lantern.add(mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.05, 8), MAT.timber, 0, -0.1, 0));
+  const handle = mesh(new THREE.TorusGeometry(0.07, 0.014, 5, 10, Math.PI), MAT.timber, 0, 0.12, 0);
+  lantern.add(handle);
+  lantern.position.set(-0.47, 0.34, 0.16);
+  g.add(lantern);
+  g.userData.lantern = lantern;
   // boots
   g.add(mesh(new THREE.BoxGeometry(0.13, 0.1, 0.24), MAT.timber, -0.13, 0.05, 0.05));
   g.add(mesh(new THREE.BoxGeometry(0.13, 0.1, 0.24), MAT.timber, 0.13, 0.05, 0.05));
@@ -377,6 +544,18 @@ function buildHound() {
   const collar = mesh(new THREE.TorusGeometry(0.17, 0.04, 7, 14), MAT.scarf, 0, 0.5, 0.34);
   collar.rotation.x = Math.PI / 2 - 0.4;
   g.add(collar);
+  // cream chest and socks so the hound reads against litter
+  const chest = mesh(new THREE.SphereGeometry(0.2, 11, 9),
+    new THREE.MeshStandardMaterial({ color: 0xf0e2c8, roughness: 0.9 }), 0, 0.34, 0.3);
+  chest.scale.set(0.75, 0.85, 0.7);
+  g.add(chest);
+  for (const [lx, lz] of [[-0.14, 0.24], [0.14, 0.24], [-0.14, -0.26], [0.14, -0.26]]) {
+    g.add(mesh(new THREE.CylinderGeometry(0.052, 0.05, 0.12, 7),
+      new THREE.MeshStandardMaterial({ color: 0xf0e2c8, roughness: 0.9 }), lx, 0.06, lz));
+  }
+  const tailTip = mesh(new THREE.SphereGeometry(0.06, 8, 7),
+    new THREE.MeshStandardMaterial({ color: 0xf0e2c8, roughness: 0.9 }), 0, 0.68, -0.58);
+  g.add(tailTip);
   return g;
 }
 
@@ -399,18 +578,36 @@ function buildBoar() {
   for (const [lx, lz] of [[-0.2, 0.3], [0.2, 0.3], [-0.2, -0.34], [0.2, -0.34]]) {
     g.add(mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.34, 7), MAT.boar, lx, 0.17, lz));
   }
-  // bristle ridge
-  for (let i = 0; i < 6; i++) {
-    const bristle = mesh(new THREE.ConeGeometry(0.07, 0.24, 5), MAT.boar, 0, 0.78, 0.35 - i * 0.16);
+  // bristle ridge, dark with pale tips
+  for (let i = 0; i < 7; i++) {
+    const bristle = mesh(new THREE.ConeGeometry(0.075, 0.3, 5), MAT.boarDark, 0, 0.8, 0.38 - i * 0.15);
     bristle.rotation.x = -0.35;
     g.add(bristle);
   }
+  // pale snout disc, eyes, flank band — the boar must read
+  // against shadow at a glance (M4 playtest caveat)
+  const snout = mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.1, 10),
+    new THREE.MeshStandardMaterial({ color: 0xc9a08a, roughness: 0.8 }), 0, 0.3, 0.86);
+  snout.rotation.x = Math.PI / 2 + 0.25;
+  g.add(snout);
+  for (const sx of [-1, 1]) {
+    g.add(mesh(new THREE.SphereGeometry(0.04, 8, 7),
+      new THREE.MeshStandardMaterial({ color: 0x1c120a }), sx * 0.17, 0.52, 0.66, false));
+    g.add(mesh(new THREE.SphereGeometry(0.028, 7, 6),
+      new THREE.MeshStandardMaterial({ color: 0x4f3d2c }), sx * 0.06, 0.3, 0.93, false));
+  }
+  const flank = mesh(new THREE.TorusGeometry(0.37, 0.05, 7, 18), MAT.boarDark, 0, 0.42, 0.05);
+  flank.scale.set(0.92, 1, 1);
+  g.add(flank);
+  const tail = mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.4, 6), MAT.boarDark, 0, 0.55, -0.58);
+  tail.rotation.x = 0.7;
+  g.add(tail);
   return g;
 }
 
 // ---------- particles (pooled) ----------
 const particles = [];
-function spawnParticles(pos, color, count, speed = 1.6, size = 0.07, life = 0.8, up = 2.2) {
+function spawnParticles(pos, color, count, speed = 1.6, size = 0.07, life = 0.8, up = 2.2, grav = 5.5) {
   for (let i = 0; i < count; i++) {
     let p = particles.find((q) => !q.active);
     if (!p) {
@@ -429,6 +626,7 @@ function spawnParticles(pos, color, count, speed = 1.6, size = 0.07, life = 0.8,
     p.mesh.material.color.set(color);
     p.mesh.scale.setScalar(size * (0.6 + Math.random() * 0.9));
     p.mesh.position.copy(pos);
+    p.grav = grav;
     p.vel.set((Math.random() - 0.5) * speed, up * (0.5 + Math.random() * 0.8),
       (Math.random() - 0.5) * speed);
     p.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
@@ -439,7 +637,7 @@ function updateParticles(dt) {
     if (!p.active) continue;
     p.life += dt;
     if (p.life >= p.maxLife) { p.active = false; p.mesh.visible = false; continue; }
-    p.vel.y -= 5.5 * dt;
+    p.vel.y -= (p.grav ?? 5.5) * dt;
     p.mesh.position.addScaledVector(p.vel, dt);
     if (p.mesh.position.y < 0.04) { p.mesh.position.y = 0.04; p.vel.y *= -0.3; }
     p.mesh.rotation.x += dt * 4;
@@ -460,8 +658,8 @@ function buildLeaves(w, h) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mat = new THREE.PointsMaterial({
-    color: 0xd98e32, size: 0.14, transparent: true, opacity: 0.85,
-    depthWrite: false,
+    color: 0xe8a84a, size: 0.22, transparent: true, opacity: 0.9,
+    depthWrite: false, map: leafSprite, alphaTest: 0.08,
   });
   leafPoints = new THREE.Points(geo, mat);
   return leafPoints;
@@ -477,26 +675,38 @@ function buildWorld() {
   tileMeshes = [];
   const { w, h, walls, home } = state.parsed;
 
-  // far ground apron
-  const apron = mesh(new THREE.CircleGeometry(34, 40),
-    new THREE.MeshStandardMaterial({ map: litterTex, roughness: 1, color: 0xb8a888 }), 0, -0.06, 0, false);
+  // far ground apron: mossy floor, muted so the clearing pops
+  const apron = mesh(new THREE.CircleGeometry(36, 40),
+    new THREE.MeshStandardMaterial({ roughness: 1, color: 0xcfc4a8 }), 0, -0.14, 0, false);
   apron.rotation.x = -Math.PI / 2;
-  apron.material.map = litterTex.clone();
-  apron.material.map.repeat.set(16, 16);
+  apron.material.map = mossTex.clone();
+  apron.material.map.repeat.set(22, 22);
   apron.material.map.needsUpdate = true;
   world.add(apron);
 
-  // litter tiles
-  const tileGeo = new THREE.BoxGeometry(0.97, 0.09, 0.97);
+  // board plinth: the clearing sits as a raised earth-and-
+  // timber diorama slab, edges catching the low sun
+  const plinth = mesh(new THREE.BoxGeometry(w + 0.55, 0.3, h + 0.55),
+    new THREE.MeshStandardMaterial({ map: barkTex, color: 0x9a7a58, roughness: 1 }),
+    0, -0.19, 0, false);
+  world.add(plinth);
+  const plinthLip = mesh(new THREE.BoxGeometry(w + 0.8, 0.12, h + 0.8),
+    MAT.timber, 0, -0.32, 0, false);
+  world.add(plinthLip);
+
+  // litter tiles: variant texture + tint per tile, earth sides
+  const tileGeo = new THREE.BoxGeometry(0.97, 0.1, 0.97);
+  const tileSide = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 });
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const p = tileToWorld(x, y);
-      const tint = 1.02 + rnd() * 0.3;
-      const mat = new THREE.MeshStandardMaterial({
-        map: litterTex, roughness: 1,
-        color: new THREE.Color(tint, tint * (0.94 + rnd() * 0.08), tint * 0.88),
+      const tint = 1.03 + rnd() * 0.15;
+      const top = new THREE.MeshStandardMaterial({
+        map: litterTexes[Math.floor(rnd() * litterTexes.length)], roughness: 1,
+        color: new THREE.Color(tint, tint * (0.95 + rnd() * 0.07), tint * 0.9),
       });
-      const tile = mesh(tileGeo, mat, p.x, 0, p.z, false);
+      const tile = mesh(tileGeo, [tileSide, tileSide, top, tileSide, tileSide, tileSide], p.x, 0, p.z, false);
+      tile.rotation.y = Math.floor(rnd() * 4) * Math.PI / 2;
       tile.userData = { x, y };
       world.add(tile);
       tileMeshes.push(tile);
@@ -531,35 +741,53 @@ function buildWorld() {
     }
   }
 
-  // oaks on wall tiles
+  // oaks on wall tiles. Interior oaks: tall trunk, tight
+  // canopy so the tiles around them stay readable. South
+  // border oaks lean out of the sightline and shrink, so the
+  // front row never hides the keeper (M4 occlusion caveat).
   for (const key of walls) {
     const [x, y] = key.split(',').map(Number);
     const p = tileToWorld(x, y);
     const border = x === 0 || y === 0 || x === w - 1 || y === h - 1;
-    const tree = buildTree(border ? 0.92 + rnd() * 0.28 : 0.78 + rnd() * 0.2);
-    tree.position.set(p.x + (rnd() - 0.5) * 0.2, 0.02, p.z + (rnd() - 0.5) * 0.2);
+    const south = y === h - 1;
+    const tree = border
+      ? buildTree((south ? 0.74 : 0.95) + rnd() * 0.24, south ? 0.8 : 0.95, south ? 0.9 : 1.1)
+      : buildTree(0.8 + rnd() * 0.18, 0.7, 1.45);
+    tree.position.set(
+      p.x + (rnd() - 0.5) * 0.18 + (x === 0 ? -0.22 : x === w - 1 ? 0.22 : 0),
+      0.02,
+      p.z + (rnd() - 0.5) * 0.18 + (south ? 0.38 : y === 0 ? -0.3 : 0));
     tree.rotation.y = rnd() * Math.PI * 2;
     world.add(tree);
   }
-  // surrounding forest ring (background layer)
-  for (let i = 0; i < 46; i++) {
-    const angle = (i / 46) * Math.PI * 2 + rnd() * 0.12;
-    const dist = Math.max(w, h) * 0.78 + 4.5 + rnd() * 7;
+  // surrounding forest: two layered rings, tall silhouettes
+  // behind, nearer trees at the flanks, south sightline open
+  for (let i = 0; i < 64; i++) {
+    const angle = (i / 64) * Math.PI * 2 + rnd() * 0.1;
+    const far = i % 2 === 0;
+    const dist = Math.max(w, h) * (far ? 0.95 : 0.78) + (far ? 7.5 : 3.6) + rnd() * 5;
     const rx = Math.cos(angle) * dist;
-    const rz = Math.sin(angle) * dist * 0.82;
-    if (rz > h / 2 + 1.5 && Math.abs(rx) < w / 2 + 4) continue; // keep the south sightline open
-    const tree = buildTree(1.25 + rnd() * 0.8);
-    tree.position.set(rx, -0.05, rz);
+    const rz = Math.sin(angle) * dist * 0.8;
+    if (rz > h / 2 + 1.2 && Math.abs(rx) < w / 2 + 4.5) continue;
+    const tree = buildTree((far ? 1.7 : 1.3) + rnd() * 0.8, 1.05, 1.25);
+    tree.position.set(rx, -0.08, rz);
     tree.rotation.y = rnd() * Math.PI * 2;
     world.add(tree);
   }
+  // low sun glow behind the back oaks + drifting motes
+  const sunGlow = glowSprite(15, 0.55);
+  sunGlow.position.set(-w * 0.55, 5.2, -h / 2 - 11);
+  world.add(sunGlow);
+  world.userData.sunGlow = sunGlow;
 
   // cottage beside the home tile, window lit
   const homeP = tileToWorld(home.x, home.y);
   const cottage = buildCottage();
-  cottage.position.set(homeP.x - 0.55, 0.04, homeP.z - 0.62);
+  cottage.scale.setScalar(1.02);
+  cottage.position.set(homeP.x - 0.8, 0.04, homeP.z - 0.9);
   cottage.rotation.y = 0.5;
   world.add(cottage);
+  world.userData.cottage = cottage;
   cottageGlow.position.set(homeP.x - 0.2, 0.8, homeP.z - 0.1);
   // home marker ring
   const ring = mesh(new THREE.RingGeometry(0.34, 0.44, 28),
@@ -662,11 +890,20 @@ function buildWorld() {
   world.add(dugGroup);
 
   keeper = buildKeeper();
-  keeper.scale.setScalar(1.28);
+  keeper.scale.setScalar(1.46);
   world.add(keeper);
   hound = buildHound();
-  hound.scale.setScalar(1.18);
+  hound.scale.setScalar(1.34);
   world.add(hound);
+  boarMesh.scale.setScalar(1.14);
+  // scent pulse ring: centred on the keeper, strength reads
+  // as ring size/brightness — never a direction (no oracle)
+  const scentRing = mesh(new THREE.RingGeometry(0.42, 0.57, 36),
+    new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }),
+    0, 0.09, 0, false);
+  scentRing.rotation.x = -Math.PI / 2;
+  world.add(scentRing);
+  world.userData.scentRing = scentRing;
 
   hoverRing = mesh(new THREE.RingGeometry(0.36, 0.47, 4),
     new THREE.MeshBasicMaterial({ color: 0xffe9bb, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
@@ -681,8 +918,11 @@ function buildWorld() {
 
   keeperPos.copy(tileToWorld(state.x, state.y));
   houndPos.copy(keeperPos).add(new THREE.Vector3(-0.55, 0, 0.45));
-  camTarget.set(-1.15, 0, 0.35);
-  camDist = Math.max(w, h) * 1.5 + 3.6;
+  // M5 framing: the board fills the frame height on desktop
+  // (was ~1/3 of screen width at 1920), shifted right of the
+  // journal card. Portrait fit factor still pulls back.
+  camTarget.set(-1.05, 0, 0.3);
+  camDist = Math.max(w * 0.92, h * 1.18) + 3.4;
   syncActors(1);
 }
 
@@ -741,7 +981,16 @@ function updateDusk() {
   sun.intensity = 2.1 - t * 1.25;
   sun.color.setHex(0xffc98a).lerp(new THREE.Color(0xff8a5c), t);
   hemi.intensity = 0.95 - t * 0.35;
-  cottageGlow.intensity = 10 + t * 16;
+  cottageGlow.intensity = 7 + t * 12;
+  lanternGlow.intensity = 3 + t * 7;
+  rim.intensity = 0.85 - t * 0.45;
+  if (world?.userData.sunGlow) {
+    world.userData.sunGlow.material.opacity = 0.55 - t * 0.38;
+    world.userData.sunGlow.position.y = 5.2 - t * 2.6;
+  }
+  if (world?.userData.cottage?.userData.winGlow) {
+    world.userData.cottage.userData.winGlow.material.opacity = 0.5 + t * 0.35;
+  }
   $('dusk-fill').style.width = `${Math.max(0, 100 - t * 100)}%`;
 }
 
@@ -928,8 +1177,9 @@ function doAction(action) {
       digAnim = 1;
       markDug(e.x, e.y, true);
       const p = tileToWorld(e.x, e.y);
-      spawnParticles(p.clone().add(new THREE.Vector3(0, 0.25, 0)), 0x4a3220, 26, 1.7, 0.08, 0.8, 2.4);
-      spawnParticles(p.clone().add(new THREE.Vector3(0, 0.5, 0)), 0xd98e32, 12, 1.1, 0.06, 0.9, 1.8);
+      spawnParticles(p.clone().add(new THREE.Vector3(0, 0.25, 0)), 0x4a3220, 34, 2.0, 0.09, 0.85, 2.7);
+      spawnParticles(p.clone().add(new THREE.Vector3(0, 0.5, 0)), 0xd98e32, 18, 1.3, 0.065, 1.0, 2.0);
+      spawnParticles(p.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xb85c2e, 14, 2.6, 0.06, 0.6, 1.2);
       floater('Truffle!', p.clone().add(new THREE.Vector3(0, 1.3, 0)));
       addTrauma(0.16);
       readout = state.basket >= capacity(level)
@@ -1111,6 +1361,7 @@ syncSettings();
 const clock = new THREE.Clock();
 let elapsed = 0;
 let scentPuffTimer = 0;
+let smokeTimer = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -1120,7 +1371,7 @@ function animate() {
     const target = tileToWorld(state.x, state.y);
     keeperPos.lerp(target, 1 - Math.pow(0.0001, dt));
     const heel = keeperPos.clone().add(new THREE.Vector3(
-      -Math.sin(keeperFacing) * 0.62 + 0.3, 0, -Math.cos(keeperFacing) * 0.62 + 0.3));
+      -Math.sin(keeperFacing) * 0.55 + Math.cos(keeperFacing) * 0.58, 0, -Math.cos(keeperFacing) * 0.55 - Math.sin(keeperFacing) * 0.58));
     houndPos.lerp(heel, 1 - Math.pow(0.001, dt));
     syncActors();
     // idle life: keeper breath, hound sniff + tail, boar graze, clouds drift
@@ -1167,6 +1418,29 @@ function animate() {
       const s = 1 + Math.sin(elapsed * 2.4) * 0.12;
       world.userData.homeRing.scale.set(s, s, 1);
     }
+    lanternGlow.position.copy(keeperPos).add(new THREE.Vector3(-0.5, 0.75, 0.3));
+    // scent pulse: expanding ring whose reach/brightness is
+    // the count the hound reads — centred, directionless
+    if (world?.userData.scentRing) {
+      const ring = world.userData.scentRing;
+      const sc = screen === 'playing' ? scent(state) : { count: 0, vague: false };
+      const strength = sc.vague
+        ? (sc.label === 'strong' ? 0.75 : sc.label === 'faint' ? 0.3 : 0)
+        : Math.min(1, (sc.count || 0) / 3);
+      const phase = (elapsed * 0.55) % 1;
+      const reach = 0.7 + strength * 1.5;
+      ring.position.set(keeperPos.x, 0.09, keeperPos.z);
+      ring.scale.setScalar(0.5 + phase * reach);
+      ring.material.opacity = strength * (1 - phase) * 0.8;
+    }
+    // chimney smoke, a slow grey thread
+    smokeTimer -= dt;
+    if (smokeTimer <= 0 && world?.userData.cottage) {
+      smokeTimer = 0.5;
+      const cp = world.userData.cottage.position;
+      spawnParticles(new THREE.Vector3(cp.x + 0.45, 2.15, cp.z - 0.25),
+        0x8f887c, 1, 0.1, 0.085, 2.4, 0.5, -0.22);
+    }
     if (leafPoints) {
       const pos = leafPoints.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
@@ -1187,11 +1461,14 @@ function animate() {
     // the journal-clearing offset only applies on wide screens.
     const aspect = camera.aspect;
     const fit = aspect >= 1.25 ? 1
-      : Math.min(1.65, 1 + (1.25 - aspect) * 0.85);
-    scene.fog.near = 26 * fit;
-    scene.fog.far = 62 * fit;
-    const dist = camDist * fit;
-    const tx = aspect < 1 ? 0 : camTarget.x;
+      : Math.min(2.35, 1 + (1.25 - aspect) * 1.6);
+    scene.fog.near = 24 * fit;
+    scene.fog.far = 58 * fit;
+    // menu: pull back and slide the wood right of the journal
+    // cover so the live scene is the backdrop, not a sliver
+    const menuFraming = screen === 'menu' && aspect >= 1.25;
+    const dist = camDist * fit * (menuFraming ? 1.42 : 1);
+    const tx = aspect < 1 ? 0 : camTarget.x - (menuFraming ? 3.9 : 0.3);
     camera.position.set(
       tx + sway + (Math.random() - 0.5) * shake,
       dist * 0.88 + (Math.random() - 0.5) * shake,
