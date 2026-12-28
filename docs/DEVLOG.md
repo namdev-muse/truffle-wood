@@ -1,5 +1,15 @@
 # The Truffle Wood — devlog
 
+## v1.0.0 — M6, release (2026-12-28)
+
+Release-only bump from the playtested v0.5.0 build: no
+gameplay, feel or UI code changes. Twelve solver-certified
+woods, rain/boar/shallow-basket depth systems binding in
+VII–XII, PEAK visual scorecard avg 2.5/3 with no category
+below 2 (hero/world/lighting/UI 3). One-strategy bots lose
+all twelve woods; greedy delivers only 3/10 in The Last
+Light. Final live playthrough gates the v1.0.0 tag.
+
 ## v0.5.0 — M5, the PEAK pass (2026-12-28)
 
 Graphics and menu max-out, no sim changes. **Framing:** the
