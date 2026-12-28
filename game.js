@@ -1,4 +1,4 @@
-// The Truffle Wood v0.5.0 — 3D autumn-wood scent puzzle.
+// The Truffle Wood v1.0.0 — 3D autumn-wood scent puzzle.
 // Three.js 0.160.0, vanilla, no build step. The sim lives in
 // physics.js (pure, deterministic); this file renders the
 // golden-dusk oak wood, the keeper and hound, and the
@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {
   VERSION, LEVELS, ROMAN, createState, applyAction, scent,
   capacity, rankFor, boarPos, rainActive, rainIn,
-} from './physics.js?v=0.5.0';
+} from './physics.js?v=1.0.0';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

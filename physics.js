@@ -1,4 +1,4 @@
-// The Truffle Wood v0.5.0 — pure deterministic sim.
+// The Truffle Wood v1.0.0 — pure deterministic sim.
 // No DOM, no randomness: walking, scent, digging, basket,
 // dusk, named denials and ranks live here; the browser only
 // animates them.
@@ -36,7 +36,7 @@
 // the direct line, the shallow basket punishes both. The
 // journal shows scent, basket and dusk — never the truffles.
 
-export const VERSION = '0.5.0';
+export const VERSION = '1.0.0';
 
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII',
   'VIII', 'IX', 'X', 'XI', 'XII'];

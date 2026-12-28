@@ -6,7 +6,7 @@ truffles lie in the tiles beside you, never which one — dig
 where the count falls away, and carry every truffle home to
 the cottage before the light goes.
 
-**Play:** https://namdev-muse.github.io/truffle-wood/
+**Play:** https://namdev-muse.github.io/truffle-wood/ — v1.0.0, twelve woods.
 
 ![The field journal over the live wood](docs/screenshots/menu-1280x720.png)
 
