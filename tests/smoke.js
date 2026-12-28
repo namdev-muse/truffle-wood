@@ -1,4 +1,4 @@
-// The Truffle Wood v0.5.0 — sim smoke tests (pure physics).
+// The Truffle Wood v1.0.0 — sim smoke tests (pure physics).
 import {
   VERSION, LEVELS, createState, applyAction, scent, capacity,
   rankFor, solve, boarPos, rainActive, rainIn, parseLevel,
@@ -10,7 +10,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('VERSION 0.5.0', VERSION === '0.5.0');
+check('VERSION 1.0.0', VERSION === '1.0.0');
 check('12 woods at M4', LEVELS.length === 12);
 check('truffle counts 3/5/6/5/7/7/6/7/8/7/9/10',
   LEVELS.map((l) => parseLevel(l).truffles.length).join() ===
